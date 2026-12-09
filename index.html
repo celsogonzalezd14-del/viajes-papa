@@ -147,8 +147,19 @@
     margin-bottom: 16px;
     border: 3px solid;
   }
-  .precio.familia { background: var(--verde-claro); border-color: var(--verde); }
-  .precio.normal { background: var(--naranjo-claro); border-color: var(--naranjo); }
+  .precio.cobrar { background: var(--azul-claro); border-color: var(--azul); }
+  .precio.cobrar .monto { color: var(--azul); font-size: 60px; }
+  .cajas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+  .caja { border-radius: 14px; padding: 12px; border: 3px solid; }
+  .caja .et { font-size: 19px; font-weight: 700; }
+  .caja .val { font-size: 32px; font-weight: 900; line-height: 1.15; margin: 4px 0; }
+  .caja .mini { font-size: 15px; color: var(--gris); }
+  .caja.gasto { background: var(--naranjo-claro); border-color: var(--naranjo); }
+  .caja.gasto .val { color: var(--naranjo); }
+  .caja.gana { background: var(--verde-claro); border-color: var(--verde); }
+  .caja.gana .val { color: var(--verde); }
+  .caja.gana.perdida { background: #fde8e8; border-color: #c62828; }
+  .caja.gana.perdida .val { color: #c62828; }
   .precio .nombre { font-size: 22px; font-weight: 700; }
   .precio .monto { font-size: 52px; font-weight: 900; line-height: 1.1; margin: 4px 0 6px; }
   .precio.familia .monto { color: var(--verde); }
@@ -330,6 +341,7 @@
 
 <!-- ================= PANTALLA MIS VIAJES ================= -->
 <main id="pantallaViajes" class="oculto">
+  <div id="resumenMes" class="guardado oculto"></div>
   <div id="listaViajes"></div>
   <p id="sinViajes" class="aviso oculto">Todavía no hay viajes. Cuando calcules uno en <b>🚗 Cotizar</b>, aparecerá aquí.</p>
 </main>
@@ -338,6 +350,8 @@
 <main id="pantallaViaje" class="oculto">
   <button type="button" class="btn-nuevo" id="btnVolverLista">⬅️ Volver a Mis viajes</button>
   <div id="encabezadoViaje" class="card"></div>
+  <button type="button" class="btn-grande" id="btnRepetir">🔁 Hice este viaje otra vez (anotar hoy)</button>
+  <div id="repetidoOk" class="guardado oculto"></div>
   <div id="contenidoViaje"></div>
   <button type="button" class="btn-borrar" id="btnBorrar">🗑️ Borrar este viaje</button>
 </main>
@@ -375,8 +389,9 @@
     <b>Valores fijos de la app</b>
     <table id="tablaFijos"></table>
     <p style="margin:10px 0 0">
-      <b>Familia</b> = bencina + desgaste + peajes.<br>
-      <b>Normal</b> = familia + ganancia + espera (mínimo $10.000).<br>
+      <b>Gastos</b> = bencina + desgaste + peajes.<br>
+      <b>Cobrar</b> = gastos + ganancia por km + espera (mínimo $10.000).<br>
+      <b>Para ti</b> = lo que cobras − gastos.<br>
       Siempre cuenta los km desde y hasta la casa. Se redondea a los $1.000.
     </p>
   </div>
@@ -391,7 +406,7 @@
   const FIJO = {
     rendimiento: 17,     // km por litro, Suzuki Dzire mecánico (según el tablero)
     desgaste: 80,        // $ por km: mantención, aceite, neumáticos, frenos
-    ganancia: 400,       // $ por km (sobre TODOS los km, incluidos los sin pasajero)
+    ganancia: 200,       // $ por km (sobre TODOS los km, incluidos los sin pasajero)
     hora: 5000,          // $ por hora de espera
     minimo: 10000,       // cobro mínimo precio normal
     peajeCiudad: 130,    // $ por km de autopista urbana con TAG (Santiago)
@@ -491,6 +506,19 @@
     const cont = $('listaViajes');
     cont.innerHTML = '';
     $('sinViajes').classList.toggle('oculto', lista.length > 0);
+
+    // Resumen del mes: solo viajes donde anotó cuánto cobró (o sea, que sí se hicieron)
+    const hoy = new Date();
+    const delMes = lista.filter(v => {
+      const d = new Date(v.fecha);
+      return v.cobrado && d.getMonth() === hoy.getMonth() && d.getFullYear() === hoy.getFullYear();
+    });
+    const mes = hoy.toLocaleDateString('es-CL', { month: 'long' });
+    $('resumenMes').innerHTML = delMes.length
+      ? '<b>Este mes (' + mes + ')</b><br>' + delMes.length + ' viaje' + (delMes.length > 1 ? 's' : '') + ' · cobraste '
+        + pesos(delMes.reduce((s, v) => s + v.cobrado, 0)) + '<br><b>Para ti: ' + pesos(delMes.reduce((s, v) => s + gananciaDe(v), 0)) + '</b>'
+      : 'Cuando hagas un viaje, anota "¿Cuánto cobraste?" y aquí verás lo ganado en el mes.';
+    $('resumenMes').classList.toggle('oculto', !lista.length);
     lista.forEach(v => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -498,7 +526,8 @@
       [['fecha', textoFecha(v.fecha)],
        ['quien', (v.nombre || 'Sin nombre') + ' · ' + NOMBRE_TIPO[v.tipo]],
        ['donde', textoDestino(v)],
-       ['plata', 'Familia ' + pesos(v.familia) + '  ·  Normal ' + pesos(v.normal)]
+       ['plata', (v.cobrado ? 'Cobraste ' + pesos(v.cobrado) : 'Cobrar ' + pesos(cobrarDe(v)))
+                 + '  ·  Para ti ' + (gananciaDe(v) < 0 ? '−' : '') + pesos(Math.abs(gananciaDe(v)))]
       ].forEach(([cls, txt]) => {
         const s = document.createElement('span'); s.className = cls; s.textContent = txt; b.appendChild(s);
       });
@@ -517,9 +546,22 @@
     [['quien', (v.nombre || 'Sin nombre') + ' · ' + NOMBRE_TIPO[v.tipo]], ['fecha', 'Cotizado el ' + textoFecha(v.fecha)]]
       .forEach(([cls, txt]) => { const d = document.createElement('div'); d.className = cls; d.textContent = txt; enc.appendChild(d); });
     renderViaje(v, $('contenidoViaje'));
+    $('repetidoOk').classList.add('oculto');
     mostrarPantalla('viaje');
   }
   $('btnVolverLista').addEventListener('click', () => mostrarPantalla('viajes'));
+  $('btnRepetir').addEventListener('click', () => {
+    const lista = cargarViajes();
+    const v = lista.find(x => x.id === viajeAbierto);
+    if (!v) return;
+    const ahora = Date.now();
+    const copia = Object.assign({}, v, { id: String(ahora), fecha: ahora, cobrado: v.cobrado || cobrarDe(v) });
+    lista.unshift(copia);
+    guardarViajes(lista);
+    abrirViaje(copia.id);
+    $('repetidoOk').textContent = '✅ Anotado hoy por ' + pesos(copia.cobrado) + '. Si cobraste otro monto, cámbialo abajo.';
+    $('repetidoOk').classList.remove('oculto');
+  });
   $('btnBorrar').addEventListener('click', () => {
     if (!confirm('¿Borrar este viaje?')) return;
     guardarViajes(cargarViajes().filter(x => x.id !== viajeAbierto));
@@ -785,10 +827,9 @@
       const costoBencina = litros * ajustes.bencina;
       const costoDesgaste = km * FIJO.desgaste;
       const costoBase = costoBencina + costoDesgaste + ruta.peaje + extras;
-      const familia = redondear1000(costoBase);
       const ganancia = km * FIJO.ganancia;
       const espera = horas * FIJO.hora;
-      const normal = redondear1000(Math.max(FIJO.minimo, costoBase + ganancia + espera));
+      const cobrar = redondear1000(Math.max(FIJO.minimo, costoBase + ganancia + espera));
 
       const ahora = Date.now();
       estado.ultimo = {
@@ -796,7 +837,7 @@
         nombre: $('nombre').value.trim(), tipo: estado.tipo, modo: estado.modo,
         puntos, tramos: ruta.tramos, km, minutos, litros, costoBencina, costoDesgaste,
         peaje: ruta.peaje, kmPeaje: ruta.kmPeaje, extras, horas, espera, ganancia,
-        familia, normal, txtRec: rec.texto, txtDes: des.texto
+        cobrar, cobrado: 0, txtRec: rec.texto, txtDes: des.texto
       };
       guardarEnHistorial(estado.ultimo);
       mostrarResultado(estado.ultimo);
@@ -816,21 +857,46 @@
 
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // ---------- Plata de un viaje ----------
+  const costoDe = (r) => r.costoBencina + r.costoDesgaste + r.peaje + (r.extras || 0);
+  const cobrarDe = (r) => r.cobrar != null ? r.cobrar : r.normal;     // r.normal: viajes antiguos
+  const montoReal = (r) => r.cobrado || cobrarDe(r);                   // lo cobrado, o lo sugerido
+  const gananciaDe = (r) => montoReal(r) - costoDe(r);
+  const horasTrabajo = (r) => r.minutos / 60 + (r.horas || 0);
+
+  function actualizarCobrado(id, valor) {
+    const lista = cargarViajes();
+    const v = lista.find(x => x.id === id);
+    if (v) { v.cobrado = valor; guardarViajes(lista); }
+  }
+
   // Dibuja un viaje completo (precios, WhatsApp, pasos de Google Maps y detalle) dentro de "cont"
   function renderViaje(r, cont) {
+    const costo = costoDe(r);
     cont.innerHTML =
-      '<div class="precio familia">' +
-        '<div class="nombre">👨‍👩‍👧 Precio familia</div>' +
-        '<div class="monto">' + pesos(r.familia) + '</div>' +
-        '<div class="nota">Cubre bencina, peajes y desgaste del auto.</div>' +
-        '<button type="button" class="btn-wsp" data-precio="familia">📲 Enviar por WhatsApp</button>' +
+      '<div class="precio cobrar">' +
+        '<div class="nombre">💵 Cobrar</div>' +
+        '<div class="monto">' + pesos(cobrarDe(r)) + '</div>' +
+        '<div class="nota">Son ' + pesos(cobrarDe(r) / r.km) + ' por km (' + fmt.format(Math.round(r.km)) + ' km en total)</div>' +
+        '<button type="button" class="btn-wsp">📲 Enviar precio por WhatsApp</button>' +
       '</div>' +
-      '<div class="precio normal">' +
-        '<div class="nombre">💰 Precio normal</div>' +
-        '<div class="monto">' + pesos(r.normal) + '</div>' +
-        '<div class="nota">Incluye tu ganancia.</div>' +
-        '<button type="button" class="btn-wsp" data-precio="normal">📲 Enviar por WhatsApp</button>' +
+      '<div class="cajas">' +
+        '<div class="caja gasto">' +
+          '<div class="et">⛽ Gastos</div>' +
+          '<div class="val">' + pesos(costo) + '</div>' +
+          '<div class="mini">Bencina, peajes y desgaste. Cobrar menos es perder.</div>' +
+        '</div>' +
+        '<div class="caja gana">' +
+          '<div class="et">💰 Para ti</div>' +
+          '<div class="val js-gana"></div>' +
+          '<div class="mini js-hora"></div>' +
+        '</div>' +
       '</div>' +
+      '<section class="card">' +
+        '<label class="titulo">¿Cuánto cobraste al final?</label>' +
+        '<input type="number" class="js-cobrado" inputmode="numeric" min="0" step="1000" placeholder="' + fmt.format(cobrarDe(r)) + '">' +
+        '<p class="ayuda">Si cobraste otro monto, escríbelo y verás cuánto ganaste de verdad.</p>' +
+      '</section>' +
       '<section class="card">' +
         '<label class="titulo">🗺️ Navegar paso a paso</label>' +
         '<p class="ayuda" style="margin:0 0 12px">Aprieta cada paso cuando toque. Google Maps te lleva desde donde estás.</p>' +
@@ -841,8 +907,25 @@
         '<table>' + filasDetalle(r).map(f => '<tr><td>' + f[0] + '</td><td>' + f[1] + '</td></tr>').join('') + '</table>' +
       '</section>';
     pintarPasos(r, cont.querySelector('.pasos'));
-    cont.querySelectorAll('.btn-wsp').forEach(b =>
-      b.addEventListener('click', () => enviarWhatsApp(r, b.dataset.precio === 'familia' ? r.familia : r.normal)));
+    cont.querySelector('.btn-wsp').addEventListener('click', () => enviarWhatsApp(r, cobrarDe(r)));
+
+    const input = cont.querySelector('.js-cobrado');
+    if (r.cobrado) input.value = r.cobrado;
+    const pintarGanancia = () => {
+      const g = gananciaDe(r);
+      const caja = cont.querySelector('.caja.gana');
+      caja.classList.toggle('perdida', g < 0);
+      cont.querySelector('.js-gana').textContent = (g < 0 ? '−' : '') + pesos(Math.abs(g));
+      cont.querySelector('.js-hora').textContent = g < 0
+        ? 'Perdiste plata en este viaje.'
+        : 'Unos ' + pesos(g / Math.max(0.5, horasTrabajo(r))) + ' por hora de trabajo.';
+    };
+    input.addEventListener('input', () => {
+      r.cobrado = Math.max(0, parseFloat(input.value) || 0);
+      actualizarCobrado(r.id, r.cobrado);
+      pintarGanancia();
+    });
+    pintarGanancia();
   }
 
   function filasDetalle(r) {
@@ -856,8 +939,9 @@
     filas.push(['Desgaste del auto', pesos(r.costoDesgaste)]);
     filas.push(['Peajes estimados (' + fmt.format(Math.round(r.kmPeaje)) + ' km de autopista)', pesos(r.peaje)]);
     if (r.extras) filas.push(['Estacionamiento / otros', pesos(r.extras)]);
-    if (r.horas) filas.push(['Espera ' + r.horas + ' h (solo precio normal)', pesos(r.espera)]);
-    filas.push(['Ganancia (solo precio normal)', pesos(r.ganancia)]);
+    if (r.horas) filas.push(['Espera ' + r.horas + ' h', pesos(r.espera)]);
+    filas.push(['Ganancia sugerida por km', pesos(r.ganancia)]);
+    filas.push(['<b>Cobrar</b>', pesos(cobrarDe(r))]);
     return filas;
   }
 
