@@ -1,5 +1,5 @@
-// Guarda la app en el teléfono para que abra rápido. Los mapas siempre se piden por internet.
-const CACHE = 'viajes-papa-v1';
+﻿// Guarda la app en el telÃ©fono para que abra rÃ¡pido. Los mapas siempre se piden por internet.
+const CACHE = 'viajes-papa-v2';
 const ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -17,7 +17,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return; // mapas: siempre internet
-  // Primero internet (para recibir actualizaciones), si no hay señal usa la copia guardada
+  // Primero internet (para recibir actualizaciones), si no hay seÃ±al usa la copia guardada
   e.respondWith(
     fetch(e.request)
       .then((r) => {

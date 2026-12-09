@@ -36,7 +36,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    position: sticky; top: 0; z-index: 5;
+    position: sticky; top: 0; z-index: 20;
   }
   header h1 { font-size: 26px; margin: 0; }
   header button {
@@ -70,7 +70,35 @@
     background: #fff;
   }
   input:focus { outline: 3px solid var(--azul); border-color: var(--azul); }
+  input.ok { border-color: var(--verde); background: #f6fcf7; }
   button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+
+  /* Autocompletar */
+  .auto { position: relative; }
+  .sugerencias {
+    position: absolute; left: 0; right: 0; top: 100%;
+    z-index: 10;
+    background: #fff;
+    border: 2px solid var(--azul);
+    border-radius: 12px;
+    margin-top: 4px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.25);
+    overflow: hidden;
+  }
+  .sugerencias button {
+    display: block; width: 100%;
+    text-align: left;
+    min-height: 68px;
+    padding: 10px 14px;
+    border: none; border-bottom: 1px solid #ddd;
+    background: #fff;
+    font-size: 20px;
+  }
+  .sugerencias button:last-child { border-bottom: none; }
+  .sugerencias button:active { background: var(--azul-claro); }
+  .sugerencias .t1 { font-weight: 700; display: block; }
+  .sugerencias .t2 { color: var(--gris); font-size: 17px; display: block; }
+
   .grupo { display: grid; gap: 12px; }
   .grupo.tres { grid-template-columns: 1fr 1fr 1fr; }
   .grupo.dos { grid-template-columns: 1fr 1fr; }
@@ -94,15 +122,16 @@
     border-radius: 12px;
     background: var(--azul-claro); color: var(--azul);
   }
-  .contador { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+  .contador { display: flex; align-items: center; gap: 16px; margin-top: 14px; justify-content: center; }
   .contador button {
-    width: 72px; height: 72px;
+    width: 76px; height: 76px;
     font-size: 36px; font-weight: 700;
     border-radius: 14px;
     border: 3px solid var(--azul);
     background: #fff; color: var(--azul);
+    flex: none;
   }
-  .contador .valor { font-size: 30px; font-weight: 800; min-width: 110px; text-align: center; }
+  .contador .valor { font-size: 32px; font-weight: 800; min-width: 120px; text-align: center; }
   .btn-grande {
     width: 100%;
     min-height: 84px;
@@ -131,13 +160,17 @@
     border: none; border-radius: 12px;
     background: #128c3e; color: #fff;
   }
-  .btn-maps {
-    width: 100%; min-height: 72px;
-    font-size: 24px; font-weight: 800;
+  .btn-paso {
+    display: block; width: 100%;
+    min-height: 80px;
+    text-align: left;
+    padding: 12px 16px;
     border: none; border-radius: 14px;
     background: var(--azul); color: #fff;
     margin-bottom: 16px;
   }
+  .btn-paso .p1 { display: block; font-size: 23px; font-weight: 800; }
+  .btn-paso .p2 { display: block; font-size: 17px; opacity: .9; margin-top: 2px; }
   .detalle { font-size: 19px; }
   .detalle table { width: 100%; border-collapse: collapse; }
   .detalle td { padding: 6px 2px; border-bottom: 1px solid #e3e3e3; vertical-align: top; }
@@ -151,11 +184,13 @@
   }
   .cargando { text-align: center; font-size: 22px; font-weight: 700; color: var(--azul); padding: 12px; }
   .oculto { display: none !important; }
-  .fila-ajuste { margin-bottom: 18px; }
   .aviso {
     background: var(--azul-claro); border-radius: 12px; padding: 14px;
     font-size: 19px;
   }
+  .aviso table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .aviso td { padding: 4px 0; }
+  .aviso td:last-child { text-align: right; font-weight: 700; white-space: nowrap; }
   .btn-nuevo {
     width: 100%; min-height: 64px;
     font-size: 22px; font-weight: 700;
@@ -163,6 +198,7 @@
     background: #fff; color: #333;
     margin-bottom: 30px;
   }
+  .casa-texto { font-size: 21px; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -174,10 +210,6 @@
 
 <!-- ================= PANTALLA COTIZAR ================= -->
 <main id="pantallaCotizar">
-
-  <div id="avisoCasa" class="error oculto">
-    Primero escribe la dirección de tu casa en <b>⚙️ Ajustes</b>.
-  </div>
 
   <section class="card">
     <label class="titulo">1. ¿Qué tipo de viaje?</label>
@@ -191,13 +223,17 @@
 
   <section class="card">
     <label class="titulo" for="recogida" id="lblRecogida">2. ¿Dónde los busco?</label>
-    <input type="text" id="recogida" placeholder="Ej: Av. Grecia 8000, Peñalolén" autocomplete="off">
+    <div class="auto">
+      <input type="text" id="recogida" placeholder="Escribe calle y número…" autocomplete="off" enterkeyhint="search">
+    </div>
     <button type="button" class="btn-sec" id="btnGps">📍 Estoy aquí (usar mi ubicación)</button>
   </section>
 
   <section class="card">
     <label class="titulo" for="destino" id="lblDestino">3. ¿A dónde van?</label>
-    <input type="text" id="destino" placeholder="Ej: Aeropuerto Santiago" autocomplete="off">
+    <div class="auto">
+      <input type="text" id="destino" placeholder="Ej: Aeropuerto" autocomplete="off" enterkeyhint="search">
+    </div>
   </section>
 
   <section class="card oculto" id="cardEspera">
@@ -217,21 +253,21 @@
   </section>
 
   <section class="card">
-    <label class="titulo" for="extras">Peajes / estacionamiento ($)</label>
+    <label class="titulo" for="extras">Estacionamiento u otro gasto ($)</label>
     <input type="number" id="extras" inputmode="numeric" placeholder="0" min="0" step="500">
-    <p class="ayuda">Opcional. Ej: TAG, estacionamiento del aeropuerto.</p>
+    <p class="ayuda">Opcional. Los peajes se calculan solos.</p>
   </section>
 
   <button type="button" class="btn-grande" id="btnCalcular">CALCULAR PRECIO</button>
 
-  <div id="cargando" class="cargando oculto">Buscando direcciones y calculando… ⏳</div>
+  <div id="cargando" class="cargando oculto">Calculando la ruta… ⏳</div>
   <div id="error" class="error oculto"></div>
 
   <div id="resultado" class="oculto">
     <div class="precio familia">
       <div class="nombre">👨‍👩‍👧 Precio familia</div>
       <div class="monto" id="montoFamilia">$0</div>
-      <div class="nota">Cubre bencina y desgaste del auto.</div>
+      <div class="nota">Cubre bencina, peajes y desgaste del auto.</div>
       <button type="button" class="btn-wsp" data-precio="familia">📲 Enviar por WhatsApp</button>
     </div>
 
@@ -242,7 +278,11 @@
       <button type="button" class="btn-wsp" data-precio="normal">📲 Enviar por WhatsApp</button>
     </div>
 
-    <button type="button" class="btn-maps" id="btnMaps">🗺️ Abrir ruta en Google Maps</button>
+    <section class="card">
+      <label class="titulo">🗺️ Navegar paso a paso</label>
+      <p class="ayuda" style="margin:0 0 12px">Aprieta cada paso cuando toque. Google Maps te lleva desde donde estás.</p>
+      <div id="pasosMaps"></div>
+    </section>
 
     <section class="card detalle">
       <label class="titulo">Detalle</label>
@@ -256,38 +296,26 @@
 <!-- ================= PANTALLA AJUSTES ================= -->
 <main id="pantallaAjustes" class="oculto">
   <section class="card">
-    <div class="fila-ajuste">
-      <label class="titulo" for="aCasa">🏠 Dirección de la casa</label>
-      <input type="text" id="aCasa" placeholder="Calle, número, comuna">
-      <p class="ayuda" id="casaEstado"></p>
+    <label class="titulo">⛽ Precio bencina 93 (por litro)</label>
+    <div class="contador">
+      <button type="button" id="menosBencina" aria-label="Bajar precio">−</button>
+      <div class="valor" id="bencinaTexto">$0</div>
+      <button type="button" id="masBencina" aria-label="Subir precio">+</button>
     </div>
-    <div class="fila-ajuste">
-      <label class="titulo" for="aBencina">⛽ Bencina 93 ($ por litro)</label>
-      <input type="number" id="aBencina" inputmode="numeric">
-      <p class="ayuda">Cambia los jueves. Míralo en la bomba donde cargas.</p>
+    <p class="ayuda" style="text-align:center">Cada toque sube o baja $10.<br>Míralo en la bomba cuando cargues.</p>
+  </section>
+
+  <section class="card">
+    <label class="titulo">🏠 Casa</label>
+    <div id="casaVista">
+      <div class="casa-texto" id="casaTexto"></div>
+      <button type="button" class="btn-sec" id="btnCambiarCasa">Cambiar dirección</button>
     </div>
-    <div class="fila-ajuste">
-      <label class="titulo" for="aRendimiento">🚗 Rendimiento (km por litro)</label>
-      <input type="number" id="aRendimiento" inputmode="decimal" step="0.5">
-      <p class="ayuda">Dzire mecánico: 16 es un valor seguro (ciudad + aire).</p>
-    </div>
-    <div class="fila-ajuste">
-      <label class="titulo" for="aDesgaste">🔧 Desgaste del auto ($ por km)</label>
-      <input type="number" id="aDesgaste" inputmode="numeric">
-      <p class="ayuda">Mantención, aceite, neumáticos.</p>
-    </div>
-    <div class="fila-ajuste">
-      <label class="titulo" for="aGanancia">💰 Ganancia ($ por km)</label>
-      <input type="number" id="aGanancia" inputmode="numeric">
-      <p class="ayuda">Solo se suma al precio normal.</p>
-    </div>
-    <div class="fila-ajuste">
-      <label class="titulo" for="aHora">⏱️ Valor hora de espera ($)</label>
-      <input type="number" id="aHora" inputmode="numeric">
-    </div>
-    <div class="fila-ajuste">
-      <label class="titulo" for="aMinimo">🔻 Cobro mínimo precio normal ($)</label>
-      <input type="number" id="aMinimo" inputmode="numeric">
+    <div id="casaEditar" class="oculto">
+      <div class="auto">
+        <input type="text" id="aCasa" placeholder="Escribe calle y número…" autocomplete="off">
+      </div>
+      <p class="ayuda">Escribe y elige de la lista.</p>
     </div>
   </section>
 
@@ -295,11 +323,13 @@
   <div id="errorAjustes" class="error oculto"></div>
 
   <div class="aviso">
-    <b>¿Cómo se calcula?</b><br>
-    Costo por km = bencina ÷ rendimiento + desgaste.<br>
-    <b>Familia</b> = km × costo por km + peajes.<br>
-    <b>Normal</b> = km × (costo por km + ganancia) + espera + peajes.<br>
-    Siempre se cuentan los km desde y hasta la casa, y se redondea a los $1.000.
+    <b>Valores fijos de la app</b>
+    <table id="tablaFijos"></table>
+    <p style="margin:10px 0 0">
+      <b>Familia</b> = bencina + desgaste + peajes.<br>
+      <b>Normal</b> = familia + ganancia + espera (mínimo $10.000).<br>
+      Siempre cuenta los km desde y hasta la casa. Se redondea a los $1.000.
+    </p>
   </div>
   <p style="height:30px"></p>
 </main>
@@ -308,26 +338,33 @@
 (function () {
   'use strict';
 
-  // ---------- Ajustes ----------
-  const DEFAULTS = {
-    casa: '',
-    casaCoord: null,
-    bencina: 1300,
-    rendimiento: 16,
-    desgaste: 60,
-    ganancia: 250,
-    hora: 5000,
-    minimo: 10000
+  // ---------- Valores fijos (no se cambian en la app) ----------
+  const FIJO = {
+    rendimiento: 17,     // km por litro, Suzuki Dzire mecánico (según el tablero)
+    desgaste: 80,        // $ por km: mantención, aceite, neumáticos, frenos
+    ganancia: 400,       // $ por km (sobre TODOS los km, incluidos los sin pasajero)
+    hora: 5000,          // $ por hora de espera
+    minimo: 10000,       // cobro mínimo precio normal
+    peajeCiudad: 130,    // $ por km de autopista urbana con TAG (Santiago)
+    peajeRuta: 50        // $ por km de carretera concesionada fuera de Santiago
   };
-  const KEY = 'viajesPapa.ajustes.v1';
+
+  const CASA_INICIAL = {
+    casa: 'Avenida Alcalde Carlos Valdovinos 1922, Pedro Aguirre Cerda',
+    casaCoord: { lat: -33.47890, lon: -70.65835 },
+    bencina: 1300
+  };
+  const KEY = 'viajesPapa.ajustes.v2';
 
   function cargarAjustes() {
     try {
       const raw = localStorage.getItem(KEY);
-      return Object.assign({}, DEFAULTS, raw ? JSON.parse(raw) : {});
-    } catch (e) { return Object.assign({}, DEFAULTS); }
+      return Object.assign({}, CASA_INICIAL, raw ? JSON.parse(raw) : {});
+    } catch (e) { return Object.assign({}, CASA_INICIAL); }
   }
-  function guardarAjustes(a) { localStorage.setItem(KEY, JSON.stringify(a)); }
+  function guardarAjustes(a) {
+    localStorage.setItem(KEY, JSON.stringify({ casa: a.casa, casaCoord: a.casaCoord, bencina: a.bencina }));
+  }
 
   let ajustes = cargarAjustes();
 
@@ -336,9 +373,10 @@
     tipo: 'ida',          // ida | vuelta | idavuelta
     modo: 'espera',       // espera | casa
     horas: 0,
-    gpsCoord: null,       // coords si usó "Estoy aquí"
-    ultimo: null          // último cálculo
+    ultimo: null
   };
+  // Direcciones elegidas de la lista (con coordenadas)
+  const elegido = { recogida: null, destino: null, aCasa: null };
 
   const $ = (id) => document.getElementById(id);
   const fmt = new Intl.NumberFormat('es-CL');
@@ -347,22 +385,20 @@
   const redondear1000 = (n) => Math.ceil(n / 1000) * 1000;
 
   // ---------- Navegación ----------
+  let bencinaTemp = ajustes.bencina;
+
   function mostrarPantalla(cual) {
     const ajustesVisible = cual === 'ajustes';
     $('pantallaCotizar').classList.toggle('oculto', ajustesVisible);
     $('pantallaAjustes').classList.toggle('oculto', !ajustesVisible);
     $('tituloPantalla').textContent = ajustesVisible ? '⚙️ Ajustes' : '🚗 Cotizar viaje';
     $('btnCambiarPantalla').textContent = ajustesVisible ? '⬅️ Volver' : '⚙️ Ajustes';
-    if (ajustesVisible) llenarAjustes(); else revisarCasa();
+    if (ajustesVisible) llenarAjustes();
     window.scrollTo(0, 0);
   }
   $('btnCambiarPantalla').addEventListener('click', () => {
     mostrarPantalla($('pantallaAjustes').classList.contains('oculto') ? 'ajustes' : 'cotizar');
   });
-
-  function revisarCasa() {
-    $('avisoCasa').classList.toggle('oculto', !!(ajustes.casa && ajustes.casaCoord));
-  }
 
   // ---------- Tipo de viaje ----------
   const AYUDA_TIPO = {
@@ -402,52 +438,151 @@
   }
   $('menosHoras').addEventListener('click', () => { estado.horas = Math.max(0, estado.horas - 1); actualizarHoras(); });
   $('masHoras').addEventListener('click', () => { estado.horas = Math.min(24, estado.horas + 1); actualizarHoras(); });
+  $('extras').addEventListener('input', ocultarResultado);
 
-  ['recogida', 'destino', 'extras'].forEach(id => $(id).addEventListener('input', () => {
-    if (id === 'recogida') estado.gpsCoord = null;
-    ocultarResultado();
-  }));
+  // ---------- Buscador de direcciones (Photon / OpenStreetMap, gratis) ----------
+  const PHOTON = 'https://photon.komoot.io';
+  const CHILE = '&bbox=-76,-56,-66,-17';
 
-  // ---------- Servicios de mapas (OpenStreetMap, gratis) ----------
-  let ultimaBusqueda = 0;
-  async function esperarTurno() {
-    // Nominatim pide máximo 1 búsqueda por segundo
-    const espera = 1100 - (Date.now() - ultimaBusqueda);
-    if (espera > 0) await new Promise(r => setTimeout(r, espera));
-    ultimaBusqueda = Date.now();
+  function comunaDe(p) {
+    if (p.city === 'Santiago' && p.district) return p.district;
+    return p.city || p.district || p.locality || p.county || '';
   }
 
-  async function buscarDireccion(texto) {
-    await esperarTurno();
-    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=cl&accept-language=es&q='
-      + encodeURIComponent(texto);
-    const r = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  // Convierte un resultado de Photon en { lat, lon, titulo, sub, texto }
+  function aDireccion(f, consulta) {
+    const p = f.properties || {};
+    const [lon, lat] = f.geometry.coordinates;
+    let titulo;
+    if (p.housenumber && (!p.name || p.name === p.street)) titulo = (p.street || p.name) + ' ' + p.housenumber;
+    else titulo = p.name || ((p.street || '') + ' ' + (p.housenumber || '')).trim();
+    // Si es una calle sin número y la persona escribió un número, lo mantenemos
+    if (!p.housenumber && p.osm_key === 'highway' && consulta) {
+      const m = consulta.match(/\b(\d{1,5})\b/);
+      if (m && titulo.indexOf(m[1]) === -1) titulo += ' ' + m[1];
+    }
+    const comuna = comunaDe(p);
+    const calle = (p.name && p.street && p.name !== p.street) ? (p.street + (p.housenumber ? ' ' + p.housenumber : '')) : '';
+    const sub = [calle, comuna].filter(Boolean).join(', ');
+    const texto = (titulo === comuna || !comuna) ? titulo : titulo + ', ' + comuna;
+    return { lat, lon, titulo, sub, texto, tipo: p.type || '' };
+  }
+
+  // Para cuando no eligen de la lista: preferir casas y calles antes que la comuna entera
+  const PRIORIDAD = { house: 0, street: 1 };
+  const ZONAS = ['city', 'district', 'locality', 'county', 'state', 'country'];
+  function prioridad(x) {
+    if (x.tipo in PRIORIDAD) return PRIORIDAD[x.tipo];
+    return ZONAS.indexOf(x.tipo) !== -1 ? 9 : 2;
+  }
+
+  async function buscarSugerencias(q) {
+    const url = PHOTON + '/api/?limit=5&lat=-33.45&lon=-70.65' + CHILE + '&q=' + encodeURIComponent(q);
+    const r = await fetch(url);
     if (!r.ok) throw new Error('red');
-    const datos = await r.json();
-    if (!datos.length) return null;
-    return { lat: parseFloat(datos[0].lat), lon: parseFloat(datos[0].lon), nombre: datos[0].display_name };
+    const d = await r.json();
+    const vistos = new Set();
+    return (d.features || []).map(f => aDireccion(f, q)).filter(x => {
+      if (vistos.has(x.texto)) return false;
+      vistos.add(x.texto); return true;
+    });
+  }
+
+  async function buscarDireccion(q) {
+    const lista = await buscarSugerencias(q);
+    lista.sort((a, b) => prioridad(a) - prioridad(b));   // sort estable: mantiene el orden de Photon
+    return lista[0] || null;
   }
 
   async function nombreDeCoordenadas(lat, lon) {
-    await esperarTurno();
-    const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=es&lat=' + lat + '&lon=' + lon;
-    const r = await fetch(url);
+    const r = await fetch(PHOTON + '/reverse?lat=' + lat + '&lon=' + lon);
     if (!r.ok) return null;
     const d = await r.json();
-    const a = d.address || {};
-    const calle = [a.road, a.house_number].filter(Boolean).join(' ');
-    const comuna = a.city || a.town || a.village || a.suburb || '';
-    return [calle, comuna].filter(Boolean).join(', ') || d.display_name;
+    if (!d.features || !d.features.length) return null;
+    return aDireccion(d.features[0], '').texto;
+  }
+
+  function activarAutocompletar(id) {
+    const input = $(id);
+    const caja = document.createElement('div');
+    caja.className = 'sugerencias oculto';
+    input.parentNode.appendChild(caja);
+    let timer = null, pedido = 0;
+
+    function cerrar() { caja.classList.add('oculto'); caja.innerHTML = ''; }
+
+    input.addEventListener('input', () => {
+      elegido[id] = null;
+      input.classList.remove('ok');
+      if (id !== 'aCasa') ocultarResultado();
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 3) { cerrar(); return; }
+      timer = setTimeout(async () => {
+        const mio = ++pedido;
+        let lista = [];
+        try { lista = await buscarSugerencias(q); } catch (e) { return; }
+        if (mio !== pedido) return;          // llegó una búsqueda más nueva
+        if (!lista.length) { cerrar(); return; }
+        caja.innerHTML = '';
+        lista.forEach(s => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          const t1 = document.createElement('span'); t1.className = 't1'; t1.textContent = s.titulo;
+          const t2 = document.createElement('span'); t2.className = 't2'; t2.textContent = s.sub;
+          b.appendChild(t1); b.appendChild(t2);
+          // pointerdown para que no se pierda el toque al cerrarse el teclado
+          b.addEventListener('pointerdown', (ev) => ev.preventDefault());
+          b.addEventListener('click', () => {
+            input.value = s.texto;
+            elegido[id] = s;
+            input.classList.add('ok');
+            cerrar();
+            input.blur();
+          });
+          caja.appendChild(b);
+        });
+        caja.classList.remove('oculto');
+      }, 350);
+    });
+    input.addEventListener('blur', () => setTimeout(cerrar, 250));
+  }
+  ['recogida', 'destino', 'aCasa'].forEach(activarAutocompletar);
+
+  // ---------- Ruta y peajes (OSRM, gratis) ----------
+  const NOMBRES_PEAJE = /autopista|costanera norte|vespucio (norte|sur|oriente)|t[uú]nel|acceso sur|radial nororiente|ruta del (sol|maipo|bosque|algarrobo)|nogales.*puchuncav|camino internacional/i;
+  const RUTAS_PEAJE = new Set(['5', '68', '78', '57', '60', '70', '160', '148']);
+
+  function esTramoConPeaje(step) {
+    if (step.intersections && step.intersections.some(i => (i.classes || []).indexOf('toll') !== -1)) return true;
+    if (NOMBRES_PEAJE.test(step.name || '')) return true;
+    const refs = String(step.ref || '').split(/[;,\s]+/);
+    return refs.some(r => RUTAS_PEAJE.has(r.replace(/^CH-?/i, '')));
+  }
+  function enSantiago(loc) {
+    const [lon, lat] = loc;
+    return lat > -33.66 && lat < -33.28 && lon > -70.86 && lon < -70.44;
   }
 
   async function calcularRuta(puntos) {
     const coords = puntos.map(p => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
-    const url = 'https://router.project-osrm.org/route/v1/driving/' + coords + '?overview=false';
+    const url = 'https://router.project-osrm.org/route/v1/driving/' + coords + '?overview=false&steps=true';
     const r = await fetch(url);
     if (!r.ok) throw new Error('ruta');
     const d = await r.json();
     if (d.code !== 'Ok' || !d.routes || !d.routes.length) throw new Error('ruta');
-    return d.routes[0].legs.map(l => ({ km: l.distance / 1000, min: l.duration / 60 }));
+    let kmPeaje = 0, peaje = 0;
+    const tramos = d.routes[0].legs.map(l => {
+      (l.steps || []).forEach(s => {
+        if (s.distance > 0 && esTramoConPeaje(s)) {
+          const km = s.distance / 1000;
+          kmPeaje += km;
+          peaje += km * (enSantiago(s.maneuver.location) ? FIJO.peajeCiudad : FIJO.peajeRuta);
+        }
+      });
+      return { km: l.distance / 1000, min: l.duration / 60 };
+    });
+    return { tramos, kmPeaje, peaje: Math.round(peaje / 100) * 100 };
   }
 
   // ---------- GPS ----------
@@ -456,10 +591,12 @@
     $('btnGps').textContent = '📍 Buscando ubicación…';
     navigator.geolocation.getCurrentPosition(async (pos) => {
       const lat = pos.coords.latitude, lon = pos.coords.longitude;
-      estado.gpsCoord = { lat, lon };
       let nombre = null;
       try { nombre = await nombreDeCoordenadas(lat, lon); } catch (e) {}
-      $('recogida').value = nombre || 'Mi ubicación';
+      const texto = nombre || (lat.toFixed(5) + ',' + lon.toFixed(5));
+      $('recogida').value = texto;
+      elegido.recogida = { lat, lon, texto, mapa: lat + ',' + lon };
+      $('recogida').classList.add('ok');
       $('btnGps').textContent = '📍 Estoy aquí (usar mi ubicación)';
       ocultarResultado();
     }, () => {
@@ -470,10 +607,9 @@
 
   // ---------- Cálculo ----------
   function armarRecorrido(casa, rec, des) {
-    // rec = casa del pasajero; des = evento / aeropuerto
-    const C = { ...casa, etiqueta: 'Mi casa' };
-    const R = { ...rec, etiqueta: 'Pasajero' };
-    const D = { ...des, etiqueta: 'Destino' };
+    const C = { ...casa, etiqueta: 'Mi casa', mapa: ajustes.casa };
+    const R = { ...rec, etiqueta: 'Pasajero', mapa: rec.mapa || rec.texto };
+    const D = { ...des, etiqueta: 'Destino', mapa: des.mapa || des.texto };
     if (estado.tipo === 'ida') return [C, R, D, C];
     if (estado.tipo === 'vuelta') return [C, D, R, C];
     if (estado.modo === 'espera') return [C, R, D, R, C];
@@ -490,43 +626,48 @@
     $('error').classList.add('oculto');
   }
 
+  async function resolver(id, nombrePaso) {
+    if (elegido[id]) return elegido[id];
+    const txt = $(id).value.trim();
+    if (!txt) { mostrarError('Falta escribir ' + nombrePaso + '.'); return null; }
+    const d = await buscarDireccion(txt);
+    if (!d) { mostrarError('No encontré "' + txt + '". Escríbelo de nuevo y elige de la lista.'); return null; }
+    d.mapa = txt;   // para Google Maps y los mensajes usamos lo que escribió la persona
+    d.texto = txt;
+    return d;
+  }
+
   $('btnCalcular').addEventListener('click', async () => {
     ocultarResultado();
-    if (!ajustes.casa || !ajustes.casaCoord) {
-      mostrarError('Primero escribe la dirección de tu casa en ⚙️ Ajustes y aprieta GUARDAR.');
-      return;
-    }
-    const txtRec = $('recogida').value.trim();
-    const txtDes = $('destino').value.trim();
-    if (!txtRec) { mostrarError('Falta escribir la dirección de los pasajeros (paso 2).'); return; }
-    if (!txtDes) { mostrarError('Falta escribir el destino (paso 3).'); return; }
-
     $('btnCalcular').disabled = true;
     $('cargando').classList.remove('oculto');
     try {
-      let rec = estado.gpsCoord;
-      if (!rec) {
-        rec = await buscarDireccion(txtRec);
-        if (!rec) { mostrarError('No encontré "' + txtRec + '". Agrega la comuna o revisa cómo está escrito.'); return; }
-      }
-      const des = await buscarDireccion(txtDes);
-      if (!des) { mostrarError('No encontré "' + txtDes + '". Agrega la comuna o revisa cómo está escrito.'); return; }
+      const rec = await resolver('recogida', 'la dirección de los pasajeros (paso 2)');
+      if (!rec) return;
+      const des = await resolver('destino', 'el destino (paso 3)');
+      if (!des) return;
 
       const puntos = armarRecorrido(ajustes.casaCoord, rec, des);
-      const tramos = await calcularRuta(puntos);
-      const km = tramos.reduce((s, t) => s + t.km, 0);
-      const minutos = tramos.reduce((s, t) => s + t.min, 0);
+      const ruta = await calcularRuta(puntos);
+      const km = ruta.tramos.reduce((s, t) => s + t.km, 0);
+      const minutos = ruta.tramos.reduce((s, t) => s + t.min, 0);
 
       const extras = Math.max(0, parseFloat($('extras').value) || 0);
       const horas = (estado.tipo === 'idavuelta' && estado.modo === 'espera') ? estado.horas : 0;
-      const litros = km / ajustes.rendimiento;
+      const litros = km / FIJO.rendimiento;
       const costoBencina = litros * ajustes.bencina;
-      const costoDesgaste = km * ajustes.desgaste;
-      const familia = redondear1000(costoBencina + costoDesgaste + extras);
-      const normalBruto = costoBencina + costoDesgaste + km * ajustes.ganancia + horas * ajustes.hora + extras;
-      const normal = redondear1000(Math.max(ajustes.minimo, normalBruto));
+      const costoDesgaste = km * FIJO.desgaste;
+      const costoBase = costoBencina + costoDesgaste + ruta.peaje + extras;
+      const familia = redondear1000(costoBase);
+      const ganancia = km * FIJO.ganancia;
+      const espera = horas * FIJO.hora;
+      const normal = redondear1000(Math.max(FIJO.minimo, costoBase + ganancia + espera));
 
-      estado.ultimo = { puntos, tramos, km, minutos, litros, costoBencina, costoDesgaste, extras, horas, familia, normal, txtRec, txtDes };
+      estado.ultimo = {
+        puntos, tramos: ruta.tramos, km, minutos, litros, costoBencina, costoDesgaste,
+        peaje: ruta.peaje, kmPeaje: ruta.kmPeaje, extras, horas, espera, ganancia,
+        familia, normal, txtRec: rec.texto, txtDes: des.texto
+      };
       mostrarResultado(estado.ultimo);
     } catch (e) {
       mostrarError('No pude calcular la ruta. Revisa que tengas internet e intenta de nuevo.');
@@ -546,13 +687,15 @@
     });
     filas.push(['<b>Total recorrido</b>', fmt.format(Math.round(r.km)) + ' km']);
     filas.push(['Tiempo manejando (aprox.)', horasMin(r.minutos)]);
-    filas.push(['Bencina (' + r.litros.toFixed(1).replace('.', ',') + ' litros)', pesos(r.costoBencina)]);
+    filas.push(['Bencina (' + fmt1.format(r.litros) + ' litros)', pesos(r.costoBencina)]);
     filas.push(['Desgaste del auto', pesos(r.costoDesgaste)]);
-    if (r.extras) filas.push(['Peajes / estacionamiento', pesos(r.extras)]);
-    if (r.horas) filas.push(['Espera (' + r.horas + ' h, solo precio normal)', pesos(r.horas * ajustes.hora)]);
-    filas.push(['Ganancia (solo precio normal)', pesos(r.km * ajustes.ganancia)]);
+    filas.push(['Peajes estimados (' + fmt.format(Math.round(r.kmPeaje)) + ' km de autopista)', pesos(r.peaje)]);
+    if (r.extras) filas.push(['Estacionamiento / otros', pesos(r.extras)]);
+    if (r.horas) filas.push(['Espera ' + r.horas + ' h (solo precio normal)', pesos(r.espera)]);
+    filas.push(['Ganancia (solo precio normal)', pesos(r.ganancia)]);
 
     $('tablaDetalle').innerHTML = filas.map(f => '<tr><td>' + f[0] + '</td><td>' + f[1] + '</td></tr>').join('');
+    pintarPasos(r);
     $('resultado').classList.remove('oculto');
     $('resultado').scrollIntoView({ behavior: 'auto', block: 'start' });
   }
@@ -563,20 +706,33 @@
   }
 
   // ---------- Google Maps y WhatsApp ----------
-  $('btnMaps').addEventListener('click', () => {
-    const r = estado.ultimo; if (!r) return;
-    const textoDe = (p) => p.etiqueta === 'Mi casa' ? ajustes.casa
-      : p.etiqueta === 'Pasajero' ? (estado.gpsCoord ? (p.lat + ',' + p.lon) : r.txtRec)
-      : r.txtDes;
-    const lista = r.puntos.map(textoDe);
-    const origen = lista[0], destino = lista[lista.length - 1];
-    const paradas = lista.slice(1, -1);
-    const url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving'
-      + '&origin=' + encodeURIComponent(origen)
-      + '&destination=' + encodeURIComponent(destino)
-      + (paradas.length ? '&waypoints=' + encodeURIComponent(paradas.join('|')) : '');
-    window.open(url, '_blank');
-  });
+  function nombrePaso(desde, hasta) {
+    if (hasta.etiqueta === 'Mi casa') return 'Volver a casa';
+    if (hasta.etiqueta === 'Pasajero') return desde.etiqueta === 'Mi casa' ? 'Ir a buscar a los pasajeros' : 'Dejarlos en su casa';
+    return desde.etiqueta === 'Pasajero' ? 'Llevarlos al destino' : 'Ir a buscarlos al destino';
+  }
+
+  function pintarPasos(r) {
+    const cont = $('pasosMaps');
+    cont.innerHTML = '';
+    for (let i = 1; i < r.puntos.length; i++) {
+      const p = r.puntos[i];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn-paso';
+      const t1 = document.createElement('span'); t1.className = 'p1';
+      t1.textContent = i + '. ' + nombrePaso(r.puntos[i - 1], p) + ' ➜';
+      const t2 = document.createElement('span'); t2.className = 'p2';
+      t2.textContent = p.etiqueta === 'Mi casa' ? ajustes.casa : (p.texto || p.mapa);
+      b.appendChild(t1); b.appendChild(t2);
+      b.addEventListener('click', () => {
+        // Solo destino: Google Maps parte desde la ubicación actual
+        const url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(p.mapa);
+        window.open(url, '_blank');
+      });
+      cont.appendChild(b);
+    }
+  }
 
   document.querySelectorAll('.btn-wsp').forEach(b => b.addEventListener('click', () => {
     const r = estado.ultimo; if (!r) return;
@@ -590,72 +746,71 @@
   }));
 
   $('btnNuevo').addEventListener('click', () => {
-    $('recogida').value = ''; $('destino').value = ''; $('extras').value = '';
-    estado.gpsCoord = null; estado.horas = 0; estado.ultimo = null;
+    ['recogida', 'destino'].forEach(id => { $(id).value = ''; $(id).classList.remove('ok'); elegido[id] = null; });
+    $('extras').value = '';
+    estado.horas = 0; estado.ultimo = null;
     estado.tipo = 'ida'; estado.modo = 'espera';
     actualizarHoras(); actualizarModo(); actualizarTipo();
     window.scrollTo(0, 0);
   });
 
   // ---------- Pantalla Ajustes ----------
-  const CAMPOS = { aBencina: 'bencina', aRendimiento: 'rendimiento', aDesgaste: 'desgaste', aGanancia: 'ganancia', aHora: 'hora', aMinimo: 'minimo' };
+  function pintarBencina() { $('bencinaTexto').textContent = pesos(bencinaTemp); }
+  $('menosBencina').addEventListener('click', () => { bencinaTemp = Math.max(500, bencinaTemp - 10); pintarBencina(); });
+  $('masBencina').addEventListener('click', () => { bencinaTemp = Math.min(3000, bencinaTemp + 10); pintarBencina(); });
+
+  $('btnCambiarCasa').addEventListener('click', () => {
+    $('casaVista').classList.add('oculto');
+    $('casaEditar').classList.remove('oculto');
+    $('aCasa').value = '';
+    elegido.aCasa = null;
+    $('aCasa').focus();
+  });
 
   function llenarAjustes() {
-    $('aCasa').value = ajustes.casa;
-    Object.entries(CAMPOS).forEach(([id, k]) => { $(id).value = ajustes[k]; });
-    $('casaEstado').textContent = ajustes.casaCoord ? '✅ Dirección encontrada en el mapa.' : '';
+    bencinaTemp = ajustes.bencina;
+    pintarBencina();
+    $('casaTexto').textContent = ajustes.casa;
+    $('casaVista').classList.remove('oculto');
+    $('casaEditar').classList.add('oculto');
     $('errorAjustes').classList.add('oculto');
+    $('tablaFijos').innerHTML = [
+      ['Rendimiento del auto', FIJO.rendimiento + ' km/litro'],
+      ['Desgaste del auto', pesos(FIJO.desgaste) + ' por km'],
+      ['Ganancia', pesos(FIJO.ganancia) + ' por km'],
+      ['Hora de espera', pesos(FIJO.hora)],
+      ['Cobro mínimo', pesos(FIJO.minimo)],
+      ['Peajes', 'automático (estimado)']
+    ].map(f => '<tr><td>' + f[0] + '</td><td>' + f[1] + '</td></tr>').join('');
   }
 
   $('btnGuardar').addEventListener('click', async () => {
     const err = $('errorAjustes');
     err.classList.add('oculto');
-    const nuevo = Object.assign({}, ajustes);
-    for (const [id, k] of Object.entries(CAMPOS)) {
-      const v = parseFloat($(id).value);
-      if (!(v >= 0) || (k === 'rendimiento' && v <= 0)) {
-        err.textContent = 'Revisa el número en: ' + document.querySelector('label[for=' + id + ']').textContent;
+    const editando = !$('casaEditar').classList.contains('oculto');
+    if (editando && $('aCasa').value.trim()) {
+      let c = elegido.aCasa;
+      if (!c) {
+        try { c = await buscarDireccion($('aCasa').value.trim()); } catch (e) { c = null; }
+        if (c) c.texto = $('aCasa').value.trim();
+      }
+      if (!c) {
+        err.textContent = 'No encontré esa dirección. Escríbela de nuevo y elige de la lista.';
         err.classList.remove('oculto');
         return;
       }
-      nuevo[k] = v;
+      ajustes.casa = c.texto;
+      ajustes.casaCoord = { lat: c.lat, lon: c.lon };
     }
-    const casa = $('aCasa').value.trim();
-    if (!casa) {
-      err.textContent = 'Escribe la dirección de la casa.';
-      err.classList.remove('oculto');
-      return;
-    }
-    $('btnGuardar').disabled = true;
-    $('btnGuardar').textContent = 'Guardando…';
-    try {
-      if (casa !== ajustes.casa || !ajustes.casaCoord) {
-        const c = await buscarDireccion(casa);
-        if (!c) {
-          err.textContent = 'No encontré la dirección de la casa. Agrega la comuna (ej: "Av. Grecia 8000, Peñalolén").';
-          err.classList.remove('oculto');
-          return;
-        }
-        nuevo.casaCoord = { lat: c.lat, lon: c.lon };
-      }
-      nuevo.casa = casa;
-      ajustes = nuevo;
-      guardarAjustes(ajustes);
-      mostrarPantalla('cotizar');
-    } catch (e) {
-      err.textContent = 'No pude buscar la dirección. Revisa el internet e intenta de nuevo.';
-      err.classList.remove('oculto');
-    } finally {
-      $('btnGuardar').disabled = false;
-      $('btnGuardar').textContent = 'GUARDAR';
-    }
+    ajustes.bencina = bencinaTemp;
+    guardarAjustes(ajustes);
+    mostrarPantalla('cotizar');
   });
 
   // ---------- Inicio ----------
   actualizarTipo();
   actualizarModo();
   actualizarHoras();
-  if (!ajustes.casa) mostrarPantalla('ajustes'); else revisarCasa();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
