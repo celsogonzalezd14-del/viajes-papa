@@ -199,14 +199,66 @@
     margin-bottom: 30px;
   }
   .casa-texto { font-size: 21px; font-weight: 700; }
+
+  /* Barra de abajo */
+  body { padding-bottom: 100px; }
+  nav.barra {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    background: #fff;
+    border-top: 2px solid #ccd5df;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.barra button {
+    min-height: 80px;
+    border: none; background: #fff;
+    font-size: 18px; font-weight: 700; color: #444;
+    border-top: 5px solid transparent;
+  }
+  nav.barra button span { display: block; font-size: 28px; }
+  nav.barra button[aria-pressed=true] { color: var(--azul); border-top-color: var(--azul); background: var(--azul-claro); }
+
+  /* Historial */
+  .item-viaje {
+    display: block; width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 2px solid #ccd5df; border-radius: 16px;
+    padding: 14px 16px; margin-bottom: 14px;
+    min-height: 90px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1);
+  }
+  .item-viaje .fecha { font-size: 17px; color: var(--gris); display: block; }
+  .item-viaje .quien { font-size: 22px; font-weight: 800; display: block; margin: 2px 0; }
+  .item-viaje .donde { font-size: 18px; display: block; color: #333; }
+  .item-viaje .plata { font-size: 20px; font-weight: 800; display: block; margin-top: 6px; color: var(--naranjo); }
+  .guardado {
+    background: var(--verde-claro); color: var(--verde);
+    border-radius: 12px; padding: 12px; margin-bottom: 16px;
+    font-size: 20px; text-align: center;
+  }
+  .btn-borrar {
+    width: 100%; min-height: 64px;
+    font-size: 20px; font-weight: 700;
+    border: 3px solid #c62828; border-radius: 14px;
+    background: #fff; color: #c62828;
+    margin: 10px 0 30px;
+  }
+  #encabezadoViaje .quien { font-size: 26px; font-weight: 800; }
+  #encabezadoViaje .fecha { color: var(--gris); font-size: 18px; }
 </style>
 </head>
 <body>
 
 <header>
   <h1 id="tituloPantalla">🚗 Cotizar viaje</h1>
-  <button id="btnCambiarPantalla" type="button">⚙️ Ajustes</button>
 </header>
+
+<nav class="barra">
+  <button type="button" data-ir="cotizar" aria-pressed="true"><span>🚗</span>Cotizar</button>
+  <button type="button" data-ir="viajes" aria-pressed="false"><span>📋</span>Mis viajes</button>
+  <button type="button" data-ir="ajustes" aria-pressed="false"><span>⚙️</span>Ajustes</button>
+</nav>
 
 <!-- ================= PANTALLA COTIZAR ================= -->
 <main id="pantallaCotizar">
@@ -234,6 +286,12 @@
     <div class="auto">
       <input type="text" id="destino" placeholder="Ej: Aeropuerto" autocomplete="off" enterkeyhint="search">
     </div>
+  </section>
+
+  <section class="card">
+    <label class="titulo" for="nombre">¿Quién viaja? (opcional)</label>
+    <input type="text" id="nombre" placeholder="Ej: Tía Rosa" autocomplete="off">
+    <p class="ayuda">Para encontrarlo fácil en "Mis viajes".</p>
   </section>
 
   <section class="card oculto" id="cardEspera">
@@ -264,33 +322,24 @@
   <div id="error" class="error oculto"></div>
 
   <div id="resultado" class="oculto">
-    <div class="precio familia">
-      <div class="nombre">👨‍👩‍👧 Precio familia</div>
-      <div class="monto" id="montoFamilia">$0</div>
-      <div class="nota">Cubre bencina, peajes y desgaste del auto.</div>
-      <button type="button" class="btn-wsp" data-precio="familia">📲 Enviar por WhatsApp</button>
-    </div>
-
-    <div class="precio normal">
-      <div class="nombre">💰 Precio normal</div>
-      <div class="monto" id="montoNormal">$0</div>
-      <div class="nota">Incluye tu ganancia.</div>
-      <button type="button" class="btn-wsp" data-precio="normal">📲 Enviar por WhatsApp</button>
-    </div>
-
-    <section class="card">
-      <label class="titulo">🗺️ Navegar paso a paso</label>
-      <p class="ayuda" style="margin:0 0 12px">Aprieta cada paso cuando toque. Google Maps te lleva desde donde estás.</p>
-      <div id="pasosMaps"></div>
-    </section>
-
-    <section class="card detalle">
-      <label class="titulo">Detalle</label>
-      <table id="tablaDetalle"></table>
-    </section>
-
-    <button type="button" class="btn-nuevo" id="btnNuevo">🔄 Nuevo viaje</button>
+    <div class="guardado">✅ Guardado en <b>Mis viajes</b></div>
+    <div id="resultadoViaje"></div>
+    <button type="button" class="btn-nuevo" id="btnNuevo">🔄 Cotizar otro viaje</button>
   </div>
+</main>
+
+<!-- ================= PANTALLA MIS VIAJES ================= -->
+<main id="pantallaViajes" class="oculto">
+  <div id="listaViajes"></div>
+  <p id="sinViajes" class="aviso oculto">Todavía no hay viajes. Cuando calcules uno en <b>🚗 Cotizar</b>, aparecerá aquí.</p>
+</main>
+
+<!-- ================= PANTALLA UN VIAJE ================= -->
+<main id="pantallaViaje" class="oculto">
+  <button type="button" class="btn-nuevo" id="btnVolverLista">⬅️ Volver a Mis viajes</button>
+  <div id="encabezadoViaje" class="card"></div>
+  <div id="contenidoViaje"></div>
+  <button type="button" class="btn-borrar" id="btnBorrar">🗑️ Borrar este viaje</button>
 </main>
 
 <!-- ================= PANTALLA AJUSTES ================= -->
@@ -387,17 +436,94 @@
   // ---------- Navegación ----------
   let bencinaTemp = ajustes.bencina;
 
+  const PANTALLAS = {
+    cotizar: { id: 'pantallaCotizar', titulo: '🚗 Cotizar viaje', tab: 'cotizar' },
+    viajes:  { id: 'pantallaViajes',  titulo: '📋 Mis viajes',    tab: 'viajes' },
+    viaje:   { id: 'pantallaViaje',   titulo: '📋 Viaje',         tab: 'viajes' },
+    ajustes: { id: 'pantallaAjustes', titulo: '⚙️ Ajustes',       tab: 'ajustes' }
+  };
   function mostrarPantalla(cual) {
-    const ajustesVisible = cual === 'ajustes';
-    $('pantallaCotizar').classList.toggle('oculto', ajustesVisible);
-    $('pantallaAjustes').classList.toggle('oculto', !ajustesVisible);
-    $('tituloPantalla').textContent = ajustesVisible ? '⚙️ Ajustes' : '🚗 Cotizar viaje';
-    $('btnCambiarPantalla').textContent = ajustesVisible ? '⬅️ Volver' : '⚙️ Ajustes';
-    if (ajustesVisible) llenarAjustes();
+    Object.entries(PANTALLAS).forEach(([k, p]) => $(p.id).classList.toggle('oculto', k !== cual));
+    $('tituloPantalla').textContent = PANTALLAS[cual].titulo;
+    document.querySelectorAll('nav.barra button').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.ir === PANTALLAS[cual].tab)));
+    if (cual === 'ajustes') llenarAjustes();
+    if (cual === 'viajes') pintarLista();
     window.scrollTo(0, 0);
   }
-  $('btnCambiarPantalla').addEventListener('click', () => {
-    mostrarPantalla($('pantallaAjustes').classList.contains('oculto') ? 'ajustes' : 'cotizar');
+  document.querySelectorAll('nav.barra button').forEach(b =>
+    b.addEventListener('click', () => mostrarPantalla(b.dataset.ir)));
+
+  // ---------- Historial de viajes (guardado en el teléfono) ----------
+  const KEY_VIAJES = 'viajesPapa.viajes.v1';
+  function cargarViajes() {
+    try { return JSON.parse(localStorage.getItem(KEY_VIAJES)) || []; } catch (e) { return []; }
+  }
+  function guardarViajes(lista) {
+    localStorage.setItem(KEY_VIAJES, JSON.stringify(lista.slice(0, 150)));
+  }
+  function guardarEnHistorial(v) {
+    const lista = cargarViajes();
+    const ult = lista[0];
+    // Si recalculó el mismo viaje hace poco (ej. cambió las horas), se reemplaza en vez de duplicar
+    if (ult && ult.txtRec === v.txtRec && ult.txtDes === v.txtDes && ult.tipo === v.tipo
+        && (v.fecha - ult.fecha) < 30 * 60 * 1000) {
+      v.id = ult.id;
+      lista[0] = v;
+    } else {
+      lista.unshift(v);
+    }
+    guardarViajes(lista);
+  }
+
+  const NOMBRE_TIPO = { ida: 'Solo ida', vuelta: 'Solo vuelta', idavuelta: 'Ida y vuelta' };
+  function textoFecha(ms) {
+    const d = new Date(ms);
+    return d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })
+      + ' · ' + d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+  }
+  function textoDestino(v) {
+    return v.tipo === 'vuelta' ? (v.txtDes + ' → ' + v.txtRec) : (v.txtRec + ' → ' + v.txtDes);
+  }
+
+  function pintarLista() {
+    const lista = cargarViajes();
+    const cont = $('listaViajes');
+    cont.innerHTML = '';
+    $('sinViajes').classList.toggle('oculto', lista.length > 0);
+    lista.forEach(v => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'item-viaje';
+      [['fecha', textoFecha(v.fecha)],
+       ['quien', (v.nombre || 'Sin nombre') + ' · ' + NOMBRE_TIPO[v.tipo]],
+       ['donde', textoDestino(v)],
+       ['plata', 'Familia ' + pesos(v.familia) + '  ·  Normal ' + pesos(v.normal)]
+      ].forEach(([cls, txt]) => {
+        const s = document.createElement('span'); s.className = cls; s.textContent = txt; b.appendChild(s);
+      });
+      b.addEventListener('click', () => abrirViaje(v.id));
+      cont.appendChild(b);
+    });
+  }
+
+  let viajeAbierto = null;
+  function abrirViaje(id) {
+    const v = cargarViajes().find(x => x.id === id);
+    if (!v) { mostrarPantalla('viajes'); return; }
+    viajeAbierto = id;
+    const enc = $('encabezadoViaje');
+    enc.innerHTML = '';
+    [['quien', (v.nombre || 'Sin nombre') + ' · ' + NOMBRE_TIPO[v.tipo]], ['fecha', 'Cotizado el ' + textoFecha(v.fecha)]]
+      .forEach(([cls, txt]) => { const d = document.createElement('div'); d.className = cls; d.textContent = txt; enc.appendChild(d); });
+    renderViaje(v, $('contenidoViaje'));
+    mostrarPantalla('viaje');
+  }
+  $('btnVolverLista').addEventListener('click', () => mostrarPantalla('viajes'));
+  $('btnBorrar').addEventListener('click', () => {
+    if (!confirm('¿Borrar este viaje?')) return;
+    guardarViajes(cargarViajes().filter(x => x.id !== viajeAbierto));
+    mostrarPantalla('viajes');
   });
 
   // ---------- Tipo de viaje ----------
@@ -607,9 +733,10 @@
 
   // ---------- Cálculo ----------
   function armarRecorrido(casa, rec, des) {
-    const C = { ...casa, etiqueta: 'Mi casa', mapa: ajustes.casa };
-    const R = { ...rec, etiqueta: 'Pasajero', mapa: rec.mapa || rec.texto };
-    const D = { ...des, etiqueta: 'Destino', mapa: des.mapa || des.texto };
+    const punto = (p, etiqueta, texto, mapa) => ({ lat: p.lat, lon: p.lon, etiqueta, texto, mapa: mapa || texto });
+    const C = punto(casa, 'Mi casa', ajustes.casa);
+    const R = punto(rec, 'Pasajero', rec.texto, rec.mapa);
+    const D = punto(des, 'Destino', des.texto, des.mapa);
     if (estado.tipo === 'ida') return [C, R, D, C];
     if (estado.tipo === 'vuelta') return [C, D, R, C];
     if (estado.modo === 'espera') return [C, R, D, R, C];
@@ -663,11 +790,15 @@
       const espera = horas * FIJO.hora;
       const normal = redondear1000(Math.max(FIJO.minimo, costoBase + ganancia + espera));
 
+      const ahora = Date.now();
       estado.ultimo = {
+        id: String(ahora), fecha: ahora,
+        nombre: $('nombre').value.trim(), tipo: estado.tipo, modo: estado.modo,
         puntos, tramos: ruta.tramos, km, minutos, litros, costoBencina, costoDesgaste,
         peaje: ruta.peaje, kmPeaje: ruta.kmPeaje, extras, horas, espera, ganancia,
         familia, normal, txtRec: rec.texto, txtDes: des.texto
       };
+      guardarEnHistorial(estado.ultimo);
       mostrarResultado(estado.ultimo);
     } catch (e) {
       mostrarError('No pude calcular la ruta. Revisa que tengas internet e intenta de nuevo.');
@@ -678,12 +809,46 @@
   });
 
   function mostrarResultado(r) {
-    $('montoFamilia').textContent = pesos(r.familia);
-    $('montoNormal').textContent = pesos(r.normal);
+    renderViaje(r, $('resultadoViaje'));
+    $('resultado').classList.remove('oculto');
+    $('resultado').scrollIntoView({ behavior: 'auto', block: 'start' });
+  }
 
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // Dibuja un viaje completo (precios, WhatsApp, pasos de Google Maps y detalle) dentro de "cont"
+  function renderViaje(r, cont) {
+    cont.innerHTML =
+      '<div class="precio familia">' +
+        '<div class="nombre">👨‍👩‍👧 Precio familia</div>' +
+        '<div class="monto">' + pesos(r.familia) + '</div>' +
+        '<div class="nota">Cubre bencina, peajes y desgaste del auto.</div>' +
+        '<button type="button" class="btn-wsp" data-precio="familia">📲 Enviar por WhatsApp</button>' +
+      '</div>' +
+      '<div class="precio normal">' +
+        '<div class="nombre">💰 Precio normal</div>' +
+        '<div class="monto">' + pesos(r.normal) + '</div>' +
+        '<div class="nota">Incluye tu ganancia.</div>' +
+        '<button type="button" class="btn-wsp" data-precio="normal">📲 Enviar por WhatsApp</button>' +
+      '</div>' +
+      '<section class="card">' +
+        '<label class="titulo">🗺️ Navegar paso a paso</label>' +
+        '<p class="ayuda" style="margin:0 0 12px">Aprieta cada paso cuando toque. Google Maps te lleva desde donde estás.</p>' +
+        '<div class="pasos"></div>' +
+      '</section>' +
+      '<section class="card detalle">' +
+        '<label class="titulo">Detalle</label>' +
+        '<table>' + filasDetalle(r).map(f => '<tr><td>' + f[0] + '</td><td>' + f[1] + '</td></tr>').join('') + '</table>' +
+      '</section>';
+    pintarPasos(r, cont.querySelector('.pasos'));
+    cont.querySelectorAll('.btn-wsp').forEach(b =>
+      b.addEventListener('click', () => enviarWhatsApp(r, b.dataset.precio === 'familia' ? r.familia : r.normal)));
+  }
+
+  function filasDetalle(r) {
     const filas = [];
     r.tramos.forEach((t, i) => {
-      filas.push([r.puntos[i].etiqueta + ' → ' + r.puntos[i + 1].etiqueta, fmt1.format(t.km) + ' km']);
+      filas.push([esc(r.puntos[i].etiqueta + ' → ' + r.puntos[i + 1].etiqueta), fmt1.format(t.km) + ' km']);
     });
     filas.push(['<b>Total recorrido</b>', fmt.format(Math.round(r.km)) + ' km']);
     filas.push(['Tiempo manejando (aprox.)', horasMin(r.minutos)]);
@@ -693,11 +858,7 @@
     if (r.extras) filas.push(['Estacionamiento / otros', pesos(r.extras)]);
     if (r.horas) filas.push(['Espera ' + r.horas + ' h (solo precio normal)', pesos(r.espera)]);
     filas.push(['Ganancia (solo precio normal)', pesos(r.ganancia)]);
-
-    $('tablaDetalle').innerHTML = filas.map(f => '<tr><td>' + f[0] + '</td><td>' + f[1] + '</td></tr>').join('');
-    pintarPasos(r);
-    $('resultado').classList.remove('oculto');
-    $('resultado').scrollIntoView({ behavior: 'auto', block: 'start' });
+    return filas;
   }
 
   function horasMin(min) {
@@ -712,8 +873,7 @@
     return desde.etiqueta === 'Pasajero' ? 'Llevarlos al destino' : 'Ir a buscarlos al destino';
   }
 
-  function pintarPasos(r) {
-    const cont = $('pasosMaps');
+  function pintarPasos(r, cont) {
     cont.innerHTML = '';
     for (let i = 1; i < r.puntos.length; i++) {
       const p = r.puntos[i];
@@ -723,7 +883,7 @@
       const t1 = document.createElement('span'); t1.className = 'p1';
       t1.textContent = i + '. ' + nombrePaso(r.puntos[i - 1], p) + ' ➜';
       const t2 = document.createElement('span'); t2.className = 'p2';
-      t2.textContent = p.etiqueta === 'Mi casa' ? ajustes.casa : (p.texto || p.mapa);
+      t2.textContent = p.texto || p.mapa;
       b.appendChild(t1); b.appendChild(t2);
       b.addEventListener('click', () => {
         // Solo destino: Google Maps parte desde la ubicación actual
@@ -734,19 +894,17 @@
     }
   }
 
-  document.querySelectorAll('.btn-wsp').forEach(b => b.addEventListener('click', () => {
-    const r = estado.ultimo; if (!r) return;
-    const monto = b.dataset.precio === 'familia' ? r.familia : r.normal;
+  function enviarWhatsApp(r, monto) {
     let tipo;
-    if (estado.tipo === 'ida') tipo = 'te llevo desde ' + r.txtRec + ' hasta ' + r.txtDes;
-    else if (estado.tipo === 'vuelta') tipo = 'te busco en ' + r.txtDes + ' y te dejo en ' + r.txtRec;
+    if (r.tipo === 'ida') tipo = 'te llevo desde ' + r.txtRec + ' hasta ' + r.txtDes;
+    else if (r.tipo === 'vuelta') tipo = 'te busco en ' + r.txtDes + ' y te dejo en ' + r.txtRec;
     else tipo = 'te llevo desde ' + r.txtRec + ' hasta ' + r.txtDes + ' y después te traigo de vuelta';
-    const msg = '¡Hola! El viaje (' + tipo + ') sale ' + pesos(monto) + '. Cualquier cosa me avisas. Saludos 🚗';
+    const msg = '¡Hola' + (r.nombre ? ' ' + r.nombre : '') + '! El viaje (' + tipo + ') sale ' + pesos(monto) + '. Cualquier cosa me avisas. Saludos 🚗';
     window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
-  }));
+  }
 
   $('btnNuevo').addEventListener('click', () => {
-    ['recogida', 'destino'].forEach(id => { $(id).value = ''; $(id).classList.remove('ok'); elegido[id] = null; });
+    ['recogida', 'destino', 'nombre'].forEach(id => { $(id).value = ''; $(id).classList.remove('ok'); elegido[id] = null; });
     $('extras').value = '';
     estado.horas = 0; estado.ultimo = null;
     estado.tipo = 'ida'; estado.modo = 'espera';
