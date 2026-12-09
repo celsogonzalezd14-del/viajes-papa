@@ -27,7 +27,16 @@
     line-height: 1.35;
     color: #111;
     background: #f4f6f8;
+    zoom: 0.85;   /* todo un poco más chico, botones siguen grandes para el dedo */
   }
+  .tarifa { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px;
+            background: #fff; border-radius: 12px; padding: 8px 10px; }
+  .tarifa .tt { font-size: 18px; font-weight: 700; }
+  .tarifa .tt small { display: block; font-weight: 400; color: var(--gris); font-size: 15px; }
+  .tarifa .ctl { display: flex; align-items: center; gap: 8px; flex: none; }
+  .tarifa button { width: 64px; height: 64px; font-size: 32px; font-weight: 700; border-radius: 12px;
+                   border: 3px solid var(--azul); background: #fff; color: var(--azul); }
+  .tarifa .v { font-size: 24px; font-weight: 800; min-width: 74px; text-align: center; color: var(--azul); }
   header {
     background: var(--azul);
     color: #fff;
@@ -387,7 +396,6 @@
     rendimiento: 17,     // km por litro, Suzuki Dzire mecánico (según el tablero)
     desgaste: 80,        // $ por km: mantención, aceite, neumáticos, frenos
     gananciaCon: 400,    // $ por km con pasajeros arriba
-    gananciaSolo: 200,   // $ por km manejando solo (ir a buscarlos, volver a casa)
     hora: 5000,          // $ por hora de espera
     minimo: 10000,       // cobro mínimo precio normal
     peajeCiudad: 130,    // $ por km de autopista urbana con TAG (Santiago)
@@ -490,17 +498,17 @@
     cont.innerHTML = '';
     $('sinViajes').classList.toggle('oculto', lista.length > 0);
 
-    // Resumen del mes: solo viajes donde anotó cuánto cobró (o sea, que sí se hicieron)
+    // Resumen del mes: todos los viajes guardados este mes (los que no se hicieron, se borran)
     const hoy = new Date();
     const delMes = lista.filter(v => {
       const d = new Date(v.fecha);
-      return v.cobrado && d.getMonth() === hoy.getMonth() && d.getFullYear() === hoy.getFullYear();
+      return d.getMonth() === hoy.getMonth() && d.getFullYear() === hoy.getFullYear();
     });
     const mes = hoy.toLocaleDateString('es-CL', { month: 'long' });
-    $('resumenMes').innerHTML = delMes.length
-      ? '<b>Este mes (' + mes + ')</b><br>' + delMes.length + ' viaje' + (delMes.length > 1 ? 's' : '') + ' · cobraste '
-        + pesos(delMes.reduce((s, v) => s + v.cobrado, 0)) + '<br><b>Para ti: ' + pesos(delMes.reduce((s, v) => s + gananciaDe(v), 0)) + '</b>'
-      : 'Cuando hagas un viaje, anota "¿Cuánto cobraste?" y aquí verás lo ganado en el mes.';
+    $('resumenMes').innerHTML = '<b>Este mes (' + mes + ')</b>: ' + delMes.length + ' viaje' + (delMes.length !== 1 ? 's' : '')
+      + ' · ' + pesos(delMes.reduce((s, v) => s + cobrarDe(v), 0))
+      + '<br><b>Para ti: ' + pesos(delMes.reduce((s, v) => s + gananciaDe(v), 0)) + '</b>'
+      + '<br><small>Borra los viajes que no se hicieron.</small>';
     $('resumenMes').classList.toggle('oculto', !lista.length);
     lista.forEach(v => {
       const b = document.createElement('button');
@@ -509,7 +517,7 @@
       [['fecha', textoFecha(v.fecha)],
        ['quien', tituloViaje(v)],
        ['donde', textoDestino(v)],
-       ['plata', (v.cobrado ? 'Cobraste ' + pesos(v.cobrado) : 'Cobrar ' + pesos(cobrarDe(v)))
+       ['plata', 'Cobrar ' + pesos(cobrarDe(v))
                  + '  ·  Para ti ' + (gananciaDe(v) < 0 ? '−' : '') + pesos(Math.abs(gananciaDe(v)))]
       ].forEach(([cls, txt]) => {
         const s = document.createElement('span'); s.className = cls; s.textContent = txt; b.appendChild(s);
@@ -538,11 +546,11 @@
     const v = lista.find(x => x.id === viajeAbierto);
     if (!v) return;
     const ahora = Date.now();
-    const copia = Object.assign({}, v, { id: String(ahora), fecha: ahora, cobrado: v.cobrado || cobrarDe(v) });
+    const copia = Object.assign({}, v, { id: String(ahora), fecha: ahora });
     lista.unshift(copia);
     guardarViajes(lista);
     abrirViaje(copia.id);
-    $('repetidoOk').textContent = '✅ Anotado hoy por ' + pesos(copia.cobrado) + '. Si cobraste otro monto, cámbialo abajo.';
+    $('repetidoOk').textContent = '✅ Anotado hoy por ' + pesos(cobrarDe(copia)) + '.';
     $('repetidoOk').classList.remove('oculto');
   });
   $('btnBorrar').addEventListener('click', () => {
@@ -787,18 +795,17 @@
         return s + (con ? t.km : 0);
       }, 0);
       const kmSolo = km - kmCon;
-      const ganancia = kmCon * FIJO.gananciaCon + kmSolo * FIJO.gananciaSolo;
       const espera = horas * FIJO.hora;
-      const cobrar = redondear1000(Math.max(FIJO.minimo, costoBase + ganancia + espera));
 
       const ahora = Date.now();
       estado.ultimo = {
         id: String(ahora), fecha: ahora,
         nombre: '', tipo: estado.tipo, modo: estado.modo,
         puntos, tramos: ruta.tramos, km, kmCon, kmSolo, minutos, litros, costoBencina, costoDesgaste,
-        peaje: ruta.peaje, kmPeaje: ruta.kmPeaje, extras, horas, espera, ganancia,
-        cobrar, cobrado: 0, txtRec: rec.texto, txtDes: des.texto
+        peaje: ruta.peaje, kmPeaje: ruta.kmPeaje, extras, horas, espera,
+        tarifa: FIJO.gananciaCon, txtRec: rec.texto, txtDes: des.texto
       };
+      recalcular(estado.ultimo);
       guardarEnHistorial(estado.ultimo);
       mostrarResultado(estado.ultimo);
     } catch (e) {
@@ -820,14 +827,26 @@
   // ---------- Plata de un viaje ----------
   const costoDe = (r) => r.costoBencina + r.costoDesgaste + r.peaje + (r.extras || 0);
   const cobrarDe = (r) => r.cobrar != null ? r.cobrar : r.normal;     // r.normal: viajes antiguos
-  const montoReal = (r) => r.cobrado || cobrarDe(r);                   // lo cobrado, o lo sugerido
-  const gananciaDe = (r) => montoReal(r) - costoDe(r);
+  const gananciaDe = (r) => cobrarDe(r) - costoDe(r);
   const horasTrabajo = (r) => r.minutos / 60 + (r.horas || 0);
+  const tarifaDe = (r) => r.tarifa || FIJO.gananciaCon;
 
-  function actualizarCobrado(id, valor) {
+  // Precio según el valor por km elegido: con pasajeros = tarifa, manejando solo = la mitad
+  function recalcular(r) {
+    const t = tarifaDe(r);
+    const kmCon = r.kmCon != null ? r.kmCon : 0;
+    const kmSolo = r.kmSolo != null ? r.kmSolo : r.km;
+    r.tarifa = t;
+    r.ganancia = kmCon * t + kmSolo * t / 2;
+    r.cobrar = redondear1000(Math.max(FIJO.minimo, costoDe(r) + r.ganancia + (r.espera || 0)));
+    delete r.cobrado;
+    return r;
+  }
+
+  function guardarCambio(r) {
     const lista = cargarViajes();
-    const v = lista.find(x => x.id === id);
-    if (v) { v.cobrado = valor; guardarViajes(lista); }
+    const i = lista.findIndex(x => x.id === r.id);
+    if (i !== -1) { lista[i] = r; guardarViajes(lista); }
   }
 
   // Dibuja un viaje completo (precios, WhatsApp, pasos de Google Maps y detalle) dentro de "cont"
@@ -838,6 +857,14 @@
         '<div class="nombre">💵 Cobrar</div>' +
         '<div class="monto">' + pesos(cobrarDe(r)) + '</div>' +
         '<div class="nota">Son ' + pesos(cobrarDe(r) / r.km) + ' por km (' + fmt.format(Math.round(r.km)) + ' km en total)</div>' +
+        '<div class="tarifa">' +
+          '<div class="tt">Valor por km<small>Solo, la mitad: ' + pesos(tarifaDe(r) / 2) + '</small></div>' +
+          '<div class="ctl">' +
+            '<button type="button" class="js-menos" aria-label="Bajar valor por km">−</button>' +
+            '<div class="v">' + pesos(tarifaDe(r)) + '</div>' +
+            '<button type="button" class="js-mas" aria-label="Subir valor por km">+</button>' +
+          '</div>' +
+        '</div>' +
         '<button type="button" class="btn-wsp">📲 Enviar precio por WhatsApp</button>' +
       '</div>' +
       '<div class="cajas">' +
@@ -853,11 +880,6 @@
         '</div>' +
       '</div>' +
       '<section class="card">' +
-        '<label class="titulo">¿Cuánto cobraste al final?</label>' +
-        '<input type="number" class="js-cobrado" inputmode="numeric" min="0" step="1000" placeholder="' + fmt.format(cobrarDe(r)) + '">' +
-        '<p class="ayuda">Si cobraste otro monto, escríbelo y verás cuánto ganaste de verdad.</p>' +
-      '</section>' +
-      '<section class="card">' +
         '<label class="titulo">🗺️ Navegar paso a paso</label>' +
         '<p class="ayuda" style="margin:0 0 12px">Aprieta cada paso cuando toque. Google Maps te lleva desde donde estás.</p>' +
         '<div class="pasos"></div>' +
@@ -869,23 +891,22 @@
     pintarPasos(r, cont.querySelector('.pasos'));
     cont.querySelector('.btn-wsp').addEventListener('click', () => enviarWhatsApp(r, cobrarDe(r)));
 
-    const input = cont.querySelector('.js-cobrado');
-    if (r.cobrado) input.value = r.cobrado;
-    const pintarGanancia = () => {
-      const g = gananciaDe(r);
-      const caja = cont.querySelector('.caja.gana');
-      caja.classList.toggle('perdida', g < 0);
-      cont.querySelector('.js-gana').textContent = (g < 0 ? '−' : '') + pesos(Math.abs(g));
-      cont.querySelector('.js-hora').textContent = g < 0
-        ? 'Perdiste plata en este viaje.'
-        : 'Unos ' + pesos(g / Math.max(0.5, horasTrabajo(r))) + ' por hora de trabajo.';
+    const g = gananciaDe(r);
+    cont.querySelector('.caja.gana').classList.toggle('perdida', g < 0);
+    cont.querySelector('.js-gana').textContent = (g < 0 ? '−' : '') + pesos(Math.abs(g));
+    cont.querySelector('.js-hora').textContent = g < 0
+      ? 'Con este precio pierdes plata.'
+      : 'Unos ' + pesos(g / Math.max(0.5, horasTrabajo(r))) + ' por hora de trabajo.';
+
+    // Subir / bajar el valor por km: cambia el precio al tiro y queda guardado en el viaje
+    const cambiarTarifa = (delta) => {
+      r.tarifa = Math.min(1500, Math.max(0, tarifaDe(r) + delta));
+      recalcular(r);
+      guardarCambio(r);
+      renderViaje(r, cont);
     };
-    input.addEventListener('input', () => {
-      r.cobrado = Math.max(0, parseFloat(input.value) || 0);
-      actualizarCobrado(r.id, r.cobrado);
-      pintarGanancia();
-    });
-    pintarGanancia();
+    cont.querySelector('.js-menos').addEventListener('click', () => cambiarTarifa(-50));
+    cont.querySelector('.js-mas').addEventListener('click', () => cambiarTarifa(50));
   }
 
   function filasDetalle(r) {
@@ -901,8 +922,9 @@
     if (r.extras) filas.push(['Estacionamiento / otros', pesos(r.extras)]);
     if (r.horas) filas.push(['Espera ' + r.horas + ' h', pesos(r.espera)]);
     if (r.kmCon != null) {
-      filas.push(['Ganancia: ' + fmt1.format(r.kmCon) + ' km con pasajeros × ' + pesos(FIJO.gananciaCon), pesos(r.kmCon * FIJO.gananciaCon)]);
-      filas.push(['Ganancia: ' + fmt1.format(r.kmSolo) + ' km manejando solo × ' + pesos(FIJO.gananciaSolo), pesos(r.kmSolo * FIJO.gananciaSolo)]);
+      const t = tarifaDe(r);
+      filas.push(['Ganancia: ' + fmt1.format(r.kmCon) + ' km con pasajeros × ' + pesos(t), pesos(r.kmCon * t)]);
+      filas.push(['Ganancia: ' + fmt1.format(r.kmSolo) + ' km manejando solo × ' + pesos(t / 2), pesos(r.kmSolo * t / 2)]);
     } else {
       filas.push(['Ganancia', pesos(r.ganancia)]);
     }
@@ -984,8 +1006,7 @@
     $('tablaFijos').innerHTML = [
       ['Rendimiento del auto', FIJO.rendimiento + ' km/litro'],
       ['Desgaste del auto', pesos(FIJO.desgaste) + ' por km'],
-      ['Ganancia con pasajeros', pesos(FIJO.gananciaCon) + ' por km'],
-      ['Ganancia manejando solo', pesos(FIJO.gananciaSolo) + ' por km'],
+      ['Valor por km (parte en)', pesos(FIJO.gananciaCon) + ', solo la mitad'],
       ['Hora de espera', pesos(FIJO.hora)],
       ['Cobro mínimo', pesos(FIJO.minimo)],
       ['Peajes', 'automático (estimado)']
