@@ -916,21 +916,22 @@
   }
 
   // ---------- Google Maps y WhatsApp ----------
-  function nombrePaso(desde, hasta) {
-    if (hasta.etiqueta === 'Mi casa') return 'Volver a casa';
-    if (hasta.etiqueta === 'Pasajero') return desde.etiqueta === 'Mi casa' ? 'Ir a buscar a los pasajeros' : 'Dejarlos en su casa';
-    return desde.etiqueta === 'Pasajero' ? 'Llevarlos al destino' : 'Ir a buscarlos al destino';
-  }
+  const NOMBRE_LUGAR = { 'Pasajero': '👤 Pasajero', 'Destino': '🎉 Destino', 'Mi casa': '🏠 Mi casa' };
 
+  // Solo 3 botones: un lugar cada uno, en el orden en que se visita por primera vez (la casa siempre al final)
   function pintarPasos(r, cont) {
     cont.innerHTML = '';
-    for (let i = 1; i < r.puntos.length; i++) {
-      const p = r.puntos[i];
+    const lugares = [];
+    r.puntos.slice(1).forEach(p => {
+      if (p.etiqueta !== 'Mi casa' && !lugares.some(x => x.etiqueta === p.etiqueta)) lugares.push(p);
+    });
+    lugares.push(r.puntos[0]);
+    lugares.forEach((p, i) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'btn-paso';
       const t1 = document.createElement('span'); t1.className = 'p1';
-      t1.textContent = i + '. ' + nombrePaso(r.puntos[i - 1], p) + ' ➜';
+      t1.textContent = (i + 1) + '. ' + NOMBRE_LUGAR[p.etiqueta] + ' ➜';
       const t2 = document.createElement('span'); t2.className = 'p2';
       t2.textContent = p.texto || p.mapa;
       b.appendChild(t1); b.appendChild(t2);
@@ -940,7 +941,7 @@
         window.open(url, '_blank');
       });
       cont.appendChild(b);
-    }
+    });
   }
 
   function enviarWhatsApp(r, monto) {

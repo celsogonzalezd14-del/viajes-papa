@@ -1,5 +1,5 @@
 ﻿// Guarda la app en el teléfono para que abra rápido. Los mapas siempre se piden por internet.
-const CACHE = 'viajes-papa-v5';
+const CACHE = 'viajes-papa-v6';
 const ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
