@@ -275,56 +275,36 @@
 <main id="pantallaCotizar">
 
   <section class="card">
-    <label class="titulo">1. ¿Qué tipo de viaje?</label>
-    <div class="grupo tres" id="tipoViaje">
-      <button type="button" class="opcion" data-tipo="ida" aria-pressed="true">Solo<br>ida</button>
-      <button type="button" class="opcion" data-tipo="vuelta" aria-pressed="false">Solo<br>vuelta</button>
-      <button type="button" class="opcion" data-tipo="idavuelta" aria-pressed="false">Ida y<br>vuelta</button>
+    <label class="titulo">1. ¿Qué viaje es?</label>
+    <div class="grupo dos" id="tipoViaje">
+      <button type="button" class="opcion" data-tipo="ida" aria-pressed="true">➡️ Solo<br>llevarlos</button>
+      <button type="button" class="opcion" data-tipo="vuelta" aria-pressed="false">⬅️ Solo<br>traerlos</button>
+      <button type="button" class="opcion" data-tipo="idavuelta" data-modo="espera" aria-pressed="false">↔️ Llevar y traer<br>(espero allá)</button>
+      <button type="button" class="opcion" data-tipo="idavuelta" data-modo="casa" aria-pressed="false">↔️ Llevar y traer<br>(vuelvo a casa)</button>
     </div>
-    <p class="ayuda" id="ayudaTipo"></p>
-  </section>
-
-  <section class="card">
-    <label class="titulo" for="recogida" id="lblRecogida">2. ¿Dónde los busco?</label>
-    <div class="auto">
-      <input type="text" id="recogida" placeholder="Escribe calle y número…" autocomplete="off" enterkeyhint="search">
-    </div>
-    <button type="button" class="btn-sec" id="btnGps">📍 Estoy aquí (usar mi ubicación)</button>
-  </section>
-
-  <section class="card">
-    <label class="titulo" for="destino" id="lblDestino">3. ¿A dónde van?</label>
-    <div class="auto">
-      <input type="text" id="destino" placeholder="Ej: Aeropuerto" autocomplete="off" enterkeyhint="search">
-    </div>
-  </section>
-
-  <section class="card">
-    <label class="titulo" for="nombre">¿Quién viaja? (opcional)</label>
-    <input type="text" id="nombre" placeholder="Ej: Tía Rosa" autocomplete="off">
-    <p class="ayuda">Para encontrarlo fácil en "Mis viajes".</p>
-  </section>
-
-  <section class="card oculto" id="cardEspera">
-    <label class="titulo">4. Mientras dura el evento…</label>
-    <div class="grupo dos" id="modoVuelta">
-      <button type="button" class="opcion" data-modo="espera" aria-pressed="true">Espero<br>allá</button>
-      <button type="button" class="opcion" data-modo="casa" aria-pressed="false">Vuelvo a casa<br>y regreso</button>
-    </div>
-    <div id="bloqueHoras">
-      <p class="ayuda">Horas de espera:</p>
+    <div id="bloqueHoras" class="oculto">
+      <p class="ayuda" style="text-align:center;margin-top:16px">¿Cuántas horas esperas allá?</p>
       <div class="contador">
         <button type="button" id="menosHoras" aria-label="Menos horas">−</button>
         <div class="valor" id="horasTexto">0 h</div>
         <button type="button" id="masHoras" aria-label="Más horas">+</button>
       </div>
     </div>
+    <p class="ayuda" id="ayudaTipo"></p>
   </section>
 
   <section class="card">
-    <label class="titulo" for="extras">Estacionamiento u otro gasto ($)</label>
-    <input type="number" id="extras" inputmode="numeric" placeholder="0" min="0" step="500">
-    <p class="ayuda">Opcional. Los peajes se calculan solos.</p>
+    <label class="titulo" for="recogida">2. Dirección del pasajero</label>
+    <div class="auto">
+      <input type="text" id="recogida" placeholder="Escribe calle y número…" autocomplete="off" enterkeyhint="search">
+    </div>
+  </section>
+
+  <section class="card">
+    <label class="titulo" for="destino">3. Destino o evento</label>
+    <div class="auto">
+      <input type="text" id="destino" placeholder="Ej: Aeropuerto" autocomplete="off" enterkeyhint="search">
+    </div>
   </section>
 
   <button type="button" class="btn-grande" id="btnCalcular">CALCULAR PRECIO</button>
@@ -406,7 +386,8 @@
   const FIJO = {
     rendimiento: 17,     // km por litro, Suzuki Dzire mecánico (según el tablero)
     desgaste: 80,        // $ por km: mantención, aceite, neumáticos, frenos
-    ganancia: 200,       // $ por km (sobre TODOS los km, incluidos los sin pasajero)
+    gananciaCon: 400,    // $ por km con pasajeros arriba
+    gananciaSolo: 200,   // $ por km manejando solo (ir a buscarlos, volver a casa)
     hora: 5000,          // $ por hora de espera
     minimo: 10000,       // cobro mínimo precio normal
     peajeCiudad: 130,    // $ por km de autopista urbana con TAG (Santiago)
@@ -481,7 +462,7 @@
     const lista = cargarViajes();
     const ult = lista[0];
     // Si recalculó el mismo viaje hace poco (ej. cambió las horas), se reemplaza en vez de duplicar
-    if (ult && ult.txtRec === v.txtRec && ult.txtDes === v.txtDes && ult.tipo === v.tipo
+    if (ult && ult.txtRec === v.txtRec && ult.txtDes === v.txtDes && ult.tipo === v.tipo && ult.modo === v.modo
         && (v.fecha - ult.fecha) < 30 * 60 * 1000) {
       v.id = ult.id;
       lista[0] = v;
@@ -491,7 +472,9 @@
     guardarViajes(lista);
   }
 
-  const NOMBRE_TIPO = { ida: 'Solo ida', vuelta: 'Solo vuelta', idavuelta: 'Ida y vuelta' };
+  const NOMBRE_TIPO = { ida: 'Solo llevar', vuelta: 'Solo traer', idavuelta: 'Llevar y traer' };
+  // Título de un viaje en la lista: nombre (viajes antiguos) o el destino
+  const tituloViaje = (v) => (v.nombre || String(v.txtDes).split(',')[0]) + ' · ' + NOMBRE_TIPO[v.tipo];
   function textoFecha(ms) {
     const d = new Date(ms);
     return d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -524,7 +507,7 @@
       b.type = 'button';
       b.className = 'item-viaje';
       [['fecha', textoFecha(v.fecha)],
-       ['quien', (v.nombre || 'Sin nombre') + ' · ' + NOMBRE_TIPO[v.tipo]],
+       ['quien', tituloViaje(v)],
        ['donde', textoDestino(v)],
        ['plata', (v.cobrado ? 'Cobraste ' + pesos(v.cobrado) : 'Cobrar ' + pesos(cobrarDe(v)))
                  + '  ·  Para ti ' + (gananciaDe(v) < 0 ? '−' : '') + pesos(Math.abs(gananciaDe(v)))]
@@ -543,7 +526,7 @@
     viajeAbierto = id;
     const enc = $('encabezadoViaje');
     enc.innerHTML = '';
-    [['quien', (v.nombre || 'Sin nombre') + ' · ' + NOMBRE_TIPO[v.tipo]], ['fecha', 'Cotizado el ' + textoFecha(v.fecha)]]
+    [['quien', tituloViaje(v)], ['fecha', 'Cotizado el ' + textoFecha(v.fecha)]]
       .forEach(([cls, txt]) => { const d = document.createElement('div'); d.className = cls; d.textContent = txt; enc.appendChild(d); });
     renderViaje(v, $('contenidoViaje'));
     $('repetidoOk').classList.add('oculto');
@@ -570,35 +553,26 @@
 
   // ---------- Tipo de viaje ----------
   const AYUDA_TIPO = {
-    ida: 'Casa → los busco → los dejo → vuelvo a casa.',
-    vuelta: 'Casa → los busco en el evento → los dejo en su casa → vuelvo a casa.',
-    idavuelta: 'Los llevo al evento y después los traigo de vuelta.'
+    ida: 'Casa → busco al pasajero → lo dejo en el destino → vuelvo a casa.',
+    vuelta: 'Casa → lo busco en el destino → lo dejo en su casa → vuelvo a casa.',
+    espera: 'Lo llevo, espero allá y lo traigo de vuelta.',
+    casa: 'Lo llevo, vuelvo a casa, y después voy a buscarlo.'
   };
   function actualizarTipo() {
+    const clave = estado.tipo === 'idavuelta' ? estado.modo : estado.tipo;
     document.querySelectorAll('#tipoViaje .opcion').forEach(b =>
-      b.setAttribute('aria-pressed', String(b.dataset.tipo === estado.tipo)));
-    $('ayudaTipo').textContent = AYUDA_TIPO[estado.tipo];
-    $('cardEspera').classList.toggle('oculto', estado.tipo !== 'idavuelta');
-    if (estado.tipo === 'vuelta') {
-      $('lblRecogida').textContent = '2. ¿Dónde los dejo? (su casa)';
-      $('lblDestino').textContent = '3. ¿Dónde los busco? (evento)';
-    } else {
-      $('lblRecogida').textContent = '2. ¿Dónde los busco?';
-      $('lblDestino').textContent = '3. ¿A dónde van?';
-    }
+      b.setAttribute('aria-pressed', String(b.dataset.tipo === estado.tipo && (!b.dataset.modo || b.dataset.modo === estado.modo))));
+    $('ayudaTipo').textContent = AYUDA_TIPO[clave];
+    $('bloqueHoras').classList.toggle('oculto', clave !== 'espera');
     ocultarResultado();
   }
   document.querySelectorAll('#tipoViaje .opcion').forEach(b =>
-    b.addEventListener('click', () => { estado.tipo = b.dataset.tipo; actualizarTipo(); }));
-
-  function actualizarModo() {
-    document.querySelectorAll('#modoVuelta .opcion').forEach(b =>
-      b.setAttribute('aria-pressed', String(b.dataset.modo === estado.modo)));
-    $('bloqueHoras').classList.toggle('oculto', estado.modo !== 'espera');
-    ocultarResultado();
-  }
-  document.querySelectorAll('#modoVuelta .opcion').forEach(b =>
-    b.addEventListener('click', () => { estado.modo = b.dataset.modo; actualizarModo(); }));
+    b.addEventListener('click', () => {
+      estado.tipo = b.dataset.tipo;
+      if (b.dataset.modo) estado.modo = b.dataset.modo;
+      if (estado.tipo === 'idavuelta' && estado.modo === 'espera' && !estado.horas) { estado.horas = 4; actualizarHoras(); }
+      actualizarTipo();
+    }));
 
   function actualizarHoras() {
     $('horasTexto').textContent = estado.horas + ' h';
@@ -606,7 +580,6 @@
   }
   $('menosHoras').addEventListener('click', () => { estado.horas = Math.max(0, estado.horas - 1); actualizarHoras(); });
   $('masHoras').addEventListener('click', () => { estado.horas = Math.min(24, estado.horas + 1); actualizarHoras(); });
-  $('extras').addEventListener('input', ocultarResultado);
 
   // ---------- Buscador de direcciones (Photon / OpenStreetMap, gratis) ----------
   const PHOTON = 'https://photon.komoot.io';
@@ -753,26 +726,6 @@
     return { tramos, kmPeaje, peaje: Math.round(peaje / 100) * 100 };
   }
 
-  // ---------- GPS ----------
-  $('btnGps').addEventListener('click', () => {
-    if (!navigator.geolocation) { mostrarError('Este teléfono no permite usar la ubicación.'); return; }
-    $('btnGps').textContent = '📍 Buscando ubicación…';
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const lat = pos.coords.latitude, lon = pos.coords.longitude;
-      let nombre = null;
-      try { nombre = await nombreDeCoordenadas(lat, lon); } catch (e) {}
-      const texto = nombre || (lat.toFixed(5) + ',' + lon.toFixed(5));
-      $('recogida').value = texto;
-      elegido.recogida = { lat, lon, texto, mapa: lat + ',' + lon };
-      $('recogida').classList.add('ok');
-      $('btnGps').textContent = '📍 Estoy aquí (usar mi ubicación)';
-      ocultarResultado();
-    }, () => {
-      $('btnGps').textContent = '📍 Estoy aquí (usar mi ubicación)';
-      mostrarError('No pude obtener la ubicación. Revisa que el GPS esté encendido y que diste permiso.');
-    }, { enableHighAccuracy: true, timeout: 15000 });
-  });
-
   // ---------- Cálculo ----------
   function armarRecorrido(casa, rec, des) {
     const punto = (p, etiqueta, texto, mapa) => ({ lat: p.lat, lon: p.lon, etiqueta, texto, mapa: mapa || texto });
@@ -821,21 +774,28 @@
       const km = ruta.tramos.reduce((s, t) => s + t.km, 0);
       const minutos = ruta.tramos.reduce((s, t) => s + t.min, 0);
 
-      const extras = Math.max(0, parseFloat($('extras').value) || 0);
+      const extras = 0;
       const horas = (estado.tipo === 'idavuelta' && estado.modo === 'espera') ? estado.horas : 0;
       const litros = km / FIJO.rendimiento;
       const costoBencina = litros * ajustes.bencina;
       const costoDesgaste = km * FIJO.desgaste;
       const costoBase = costoBencina + costoDesgaste + ruta.peaje + extras;
-      const ganancia = km * FIJO.ganancia;
+      // Tramos con pasajero arriba: entre su casa y el destino (en cualquier sentido)
+      const kmCon = ruta.tramos.reduce((s, t, i) => {
+        const a = puntos[i].etiqueta, b = puntos[i + 1].etiqueta;
+        const con = (a === 'Pasajero' && b === 'Destino') || (a === 'Destino' && b === 'Pasajero');
+        return s + (con ? t.km : 0);
+      }, 0);
+      const kmSolo = km - kmCon;
+      const ganancia = kmCon * FIJO.gananciaCon + kmSolo * FIJO.gananciaSolo;
       const espera = horas * FIJO.hora;
       const cobrar = redondear1000(Math.max(FIJO.minimo, costoBase + ganancia + espera));
 
       const ahora = Date.now();
       estado.ultimo = {
         id: String(ahora), fecha: ahora,
-        nombre: $('nombre').value.trim(), tipo: estado.tipo, modo: estado.modo,
-        puntos, tramos: ruta.tramos, km, minutos, litros, costoBencina, costoDesgaste,
+        nombre: '', tipo: estado.tipo, modo: estado.modo,
+        puntos, tramos: ruta.tramos, km, kmCon, kmSolo, minutos, litros, costoBencina, costoDesgaste,
         peaje: ruta.peaje, kmPeaje: ruta.kmPeaje, extras, horas, espera, ganancia,
         cobrar, cobrado: 0, txtRec: rec.texto, txtDes: des.texto
       };
@@ -940,7 +900,12 @@
     filas.push(['Peajes estimados (' + fmt.format(Math.round(r.kmPeaje)) + ' km de autopista)', pesos(r.peaje)]);
     if (r.extras) filas.push(['Estacionamiento / otros', pesos(r.extras)]);
     if (r.horas) filas.push(['Espera ' + r.horas + ' h', pesos(r.espera)]);
-    filas.push(['Ganancia sugerida por km', pesos(r.ganancia)]);
+    if (r.kmCon != null) {
+      filas.push(['Ganancia: ' + fmt1.format(r.kmCon) + ' km con pasajeros × ' + pesos(FIJO.gananciaCon), pesos(r.kmCon * FIJO.gananciaCon)]);
+      filas.push(['Ganancia: ' + fmt1.format(r.kmSolo) + ' km manejando solo × ' + pesos(FIJO.gananciaSolo), pesos(r.kmSolo * FIJO.gananciaSolo)]);
+    } else {
+      filas.push(['Ganancia', pesos(r.ganancia)]);
+    }
     filas.push(['<b>Cobrar</b>', pesos(cobrarDe(r))]);
     return filas;
   }
@@ -988,11 +953,10 @@
   }
 
   $('btnNuevo').addEventListener('click', () => {
-    ['recogida', 'destino', 'nombre'].forEach(id => { $(id).value = ''; $(id).classList.remove('ok'); elegido[id] = null; });
-    $('extras').value = '';
+    ['recogida', 'destino'].forEach(id => { $(id).value = ''; $(id).classList.remove('ok'); elegido[id] = null; });
     estado.horas = 0; estado.ultimo = null;
     estado.tipo = 'ida'; estado.modo = 'espera';
-    actualizarHoras(); actualizarModo(); actualizarTipo();
+    actualizarHoras(); actualizarTipo();
     window.scrollTo(0, 0);
   });
 
@@ -1019,7 +983,8 @@
     $('tablaFijos').innerHTML = [
       ['Rendimiento del auto', FIJO.rendimiento + ' km/litro'],
       ['Desgaste del auto', pesos(FIJO.desgaste) + ' por km'],
-      ['Ganancia', pesos(FIJO.ganancia) + ' por km'],
+      ['Ganancia con pasajeros', pesos(FIJO.gananciaCon) + ' por km'],
+      ['Ganancia manejando solo', pesos(FIJO.gananciaSolo) + ' por km'],
       ['Hora de espera', pesos(FIJO.hora)],
       ['Cobro mínimo', pesos(FIJO.minimo)],
       ['Peajes', 'automático (estimado)']
@@ -1051,7 +1016,6 @@
 
   // ---------- Inicio ----------
   actualizarTipo();
-  actualizarModo();
   actualizarHoras();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
