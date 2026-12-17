@@ -379,7 +379,7 @@
     <table id="tablaFijos"></table>
     <p style="margin:10px 0 0">
       <b>Gastos</b> = bencina + desgaste + peajes.<br>
-      <b>Cobrar</b> = gastos + ganancia por km + espera (mínimo $10.000).<br>
+      <b>Cobrar</b> = banderazo + km y minutos con pasajeros (como una app) + gastos de los km sin pasajeros + peajes + espera (mínimo $10.000).<br>
       <b>Para ti</b> = lo que cobras − gastos.<br>
       Siempre cuenta los km desde y hasta la casa. Se redondea a los $1.000.
     </p>
@@ -395,7 +395,9 @@
   const FIJO = {
     rendimiento: 17,     // km por litro, Suzuki Dzire mecánico (según el tablero)
     desgaste: 80,        // $ por km: mantención, aceite, neumáticos, frenos
-    gananciaCon: 400,    // $ por km con pasajeros arriba
+    banderazo: 1000,     // $ fijo por viaje
+    gananciaCon: 450,    // $ por km con pasajeros arriba (Cabify cobra ~$490 con su comisión)
+    porMinuto: 100,      // $ por minuto con pasajeros arriba (Cabify ~$95)
     hora: 5000,          // $ por hora de espera
     minimo: 10000,       // cobro mínimo precio normal
     peajeCiudad: 130,    // $ por km de autopista urbana con TAG (Santiago)
@@ -405,7 +407,7 @@
   const CASA_INICIAL = {
     casa: 'Avenida Alcalde Carlos Valdovinos 1922, Pedro Aguirre Cerda',
     casaCoord: { lat: -33.47890, lon: -70.65835 },
-    bencina: 1300
+    bencina: 1400
   };
   const KEY = 'viajesPapa.ajustes.v2';
 
@@ -795,15 +797,16 @@
         return s + (con ? t.km : 0);
       }, 0);
       const kmSolo = km - kmCon;
+      const minCon = minutosConPasajero(puntos, ruta.tramos);
       const espera = horas * FIJO.hora;
 
       const ahora = Date.now();
       estado.ultimo = {
         id: String(ahora), fecha: ahora,
         nombre: '', tipo: estado.tipo, modo: estado.modo,
-        puntos, tramos: ruta.tramos, km, kmCon, kmSolo, minutos, litros, costoBencina, costoDesgaste,
+        puntos, tramos: ruta.tramos, km, kmCon, kmSolo, minCon, minutos, litros, costoBencina, costoDesgaste,
         peaje: ruta.peaje, kmPeaje: ruta.kmPeaje, extras, horas, espera,
-        tarifa: FIJO.gananciaCon, txtRec: rec.texto, txtDes: des.texto
+        tarifa: FIJO.gananciaCon, formula: 2, txtRec: rec.texto, txtDes: des.texto
       };
       recalcular(estado.ultimo);
       guardarEnHistorial(estado.ultimo);
@@ -831,18 +834,49 @@
   const horasTrabajo = (r) => r.minutos / 60 + (r.horas || 0);
   const tarifaDe = (r) => r.tarifa || FIJO.gananciaCon;
 
-  // Precio según el valor por km elegido: con pasajeros = tarifa, manejando solo = la mitad
-  function recalcular(r) {
+  // Tramos con pasajero arriba: entre su casa y el destino (en cualquier sentido)
+  const conPasajero = (a, b) => (a === 'Pasajero' && b === 'Destino') || (a === 'Destino' && b === 'Pasajero');
+  function minutosConPasajero(puntos, tramos) {
+    return tramos.reduce((s, t, i) => s + (conPasajero(puntos[i].etiqueta, puntos[i + 1].etiqueta) ? t.min : 0), 0);
+  }
+  // Gasto por km del auto (bencina + desgaste) en este viaje
+  const gastoKm = (r) => r.km ? (r.costoBencina + r.costoDesgaste) / r.km : 0;
+  // Precio "como una app" por el tramo con pasajeros, y los km sin pasajeros se cobran al costo.
+  //   banderazo + km con pasajeros × valor por km + minutos con pasajeros × $/min
+  //   + km sin pasajeros × gasto por km + peajes + espera
+  function partesPrecio(r) {
     const t = tarifaDe(r);
     const kmCon = r.kmCon != null ? r.kmCon : 0;
     const kmSolo = r.kmSolo != null ? r.kmSolo : r.km;
-    r.tarifa = t;
-    r.ganancia = kmCon * t + kmSolo * t / 2;
-    r.cobrar = redondear1000(Math.max(FIJO.minimo, costoDe(r) + r.ganancia + (r.espera || 0)));
+    const minCon = r.minCon != null ? r.minCon
+      : (r.puntos && r.tramos ? minutosConPasajero(r.puntos, r.tramos) : 0);
+    return {
+      t, kmCon, kmSolo, minCon,
+      banderazo: FIJO.banderazo,
+      porKm: kmCon * t,
+      porMin: minCon * FIJO.porMinuto,
+      solo: kmSolo * gastoKm(r)
+    };
+  }
+  function recalcular(r) {
+    const p = partesPrecio(r);
+    r.tarifa = p.t;
+    r.minCon = p.minCon;
+    r.formula = 2;
+    const total = p.banderazo + p.porKm + p.porMin + p.solo + r.peaje + (r.extras || 0) + (r.espera || 0);
+    r.cobrar = redondear1000(Math.max(FIJO.minimo, total));
+    r.ganancia = r.cobrar - costoDe(r) - (r.espera || 0);
     delete r.cobrado;
     return r;
   }
-
+  // Lo que cobraría Cabify (categoría normal) solo por el tramo con pasajeros, sin tarifa dinámica.
+  // Tarifas de cabify.com/cl/tarifas/santiago (dic 2026): $550 base, $440/km (sobre 40 km, $480), $85/min, +12% servicio.
+  function referenciaApp(r) {
+    const p = partesPrecio(r);
+    const km = p.kmCon;
+    const base = 550 + Math.min(km, 40) * 440 + Math.max(0, km - 40) * 480 + p.minCon * 85;
+    return redondear1000(base * 1.12 + r.peaje);
+  }
   function guardarCambio(r) {
     const lista = cargarViajes();
     const i = lista.findIndex(x => x.id === r.id);
@@ -858,13 +892,14 @@
         '<div class="monto">' + pesos(cobrarDe(r)) + '</div>' +
         '<div class="nota">Son ' + pesos(cobrarDe(r) / r.km) + ' por km (' + fmt.format(Math.round(r.km)) + ' km en total)</div>' +
         '<div class="tarifa">' +
-          '<div class="tt">Valor por km<small>Solo, la mitad: ' + pesos(tarifaDe(r) / 2) + '</small></div>' +
+          '<div class="tt">Valor por km<small>Con pasajeros. Sin pasajeros: solo gastos</small></div>' +
           '<div class="ctl">' +
             '<button type="button" class="js-menos" aria-label="Bajar valor por km">−</button>' +
             '<div class="v">' + pesos(tarifaDe(r)) + '</div>' +
             '<button type="button" class="js-mas" aria-label="Subir valor por km">+</button>' +
           '</div>' +
         '</div>' +
+        (r.kmCon != null ? '<div class="nota" style="margin-top:10px">📱 En Cabify, solo el tramo con pasajeros, saldría unos <b>' + pesos(referenciaApp(r)) + '</b> (sin tarifa dinámica, peajes incluidos). Ellos no cobran la vuelta a casa.</div>' : '') +
         '<button type="button" class="btn-wsp">📲 Enviar precio por WhatsApp</button>' +
       '</div>' +
       '<div class="cajas">' +
@@ -900,6 +935,7 @@
 
     // Subir / bajar el valor por km: cambia el precio al tiro y queda guardado en el viaje
     const cambiarTarifa = (delta) => {
+      if (r.formula !== 2) r.tarifa = FIJO.gananciaCon;   // viaje guardado con la fórmula antigua
       r.tarifa = Math.min(1500, Math.max(0, tarifaDe(r) + delta));
       recalcular(r);
       guardarCambio(r);
@@ -921,7 +957,13 @@
     filas.push(['Peajes estimados (' + fmt.format(Math.round(r.kmPeaje)) + ' km de autopista)', pesos(r.peaje)]);
     if (r.extras) filas.push(['Estacionamiento / otros', pesos(r.extras)]);
     if (r.horas) filas.push(['Espera ' + r.horas + ' h', pesos(r.espera)]);
-    if (r.kmCon != null) {
+    if (r.kmCon != null && r.formula === 2) {
+      const p = partesPrecio(r);
+      filas.push(['Banderazo', pesos(p.banderazo)]);
+      filas.push([fmt1.format(p.kmCon) + ' km con pasajeros × ' + pesos(p.t), pesos(p.porKm)]);
+      filas.push([Math.round(p.minCon) + ' min con pasajeros × ' + pesos(FIJO.porMinuto), pesos(p.porMin)]);
+      filas.push([fmt1.format(p.kmSolo) + ' km sin pasajeros × ' + pesos(gastoKm(r)) + ' (solo gastos)', pesos(p.solo)]);
+    } else if (r.kmCon != null) {
       const t = tarifaDe(r);
       filas.push(['Ganancia: ' + fmt1.format(r.kmCon) + ' km con pasajeros × ' + pesos(t), pesos(r.kmCon * t)]);
       filas.push(['Ganancia: ' + fmt1.format(r.kmSolo) + ' km manejando solo × ' + pesos(t / 2), pesos(r.kmSolo * t / 2)]);
@@ -1006,7 +1048,10 @@
     $('tablaFijos').innerHTML = [
       ['Rendimiento del auto', FIJO.rendimiento + ' km/litro'],
       ['Desgaste del auto', pesos(FIJO.desgaste) + ' por km'],
-      ['Valor por km (parte en)', pesos(FIJO.gananciaCon) + ', solo la mitad'],
+      ['Banderazo', pesos(FIJO.banderazo)],
+      ['Valor por km con pasajeros (parte en)', pesos(FIJO.gananciaCon)],
+      ['Minuto con pasajeros', pesos(FIJO.porMinuto)],
+      ['Km sin pasajeros', 'solo gastos'],
       ['Hora de espera', pesos(FIJO.hora)],
       ['Cobro mínimo', pesos(FIJO.minimo)],
       ['Peajes', 'automático (estimado)']
